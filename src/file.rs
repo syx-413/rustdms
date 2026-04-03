@@ -41,9 +41,12 @@ impl TdmsFile {
     }
 
     /// 并行加载多个通道的数据
-    /// 
+    ///
     /// 参数 `channels` 是 (group_name, channel_name) 的列表
-    pub fn read_channels_parallel(&self, channels: &[(&str, &str)]) -> Result<Vec<Option<DataType>>> {
+    pub fn read_channels_parallel(
+        &self,
+        channels: &[(&str, &str)],
+    ) -> Result<Vec<Option<DataType>>> {
         let file = File::open(&self.path)?;
         let mmap = unsafe { Mmap::map(&file)? };
 
@@ -52,9 +55,7 @@ impl TdmsFile {
             .par_iter()
             .map(|(group_name, channel_name)| {
                 match self.channel(group_name, channel_name) {
-                    Ok(channel) => {
-                        Self::read_channel_data_from_mmap(&mmap, channel).map(Some)
-                    }
+                    Ok(channel) => Self::read_channel_data_from_mmap(&mmap, channel).map(Some),
                     Err(_) => Ok(None), // 通道不存在，返回 None
                 }
             })
@@ -80,16 +81,16 @@ impl TdmsFile {
                 for chunk in &channel.chunks {
                     let start = chunk.offset as usize;
                     let end = start + (chunk.number_of_values as usize * size);
-                    
+
                     if end > mmap.len() {
                         return Err(TdmsError::Io(std::io::Error::new(
-                            std::io::ErrorKind::UnexpectedEof, 
+                            std::io::ErrorKind::UnexpectedEof,
                             "Chunk out of bounds"
                         )));
                     }
 
                     let slice = &mmap[start..end];
-                    
+
                     if cfg!(target_endian = "little") {
                         let current_len = all_data.len();
                         all_data.reserve(chunk.number_of_values as usize);
@@ -123,15 +124,14 @@ impl TdmsFile {
             TdmsDataType::U16 => read_numeric_chunks!(u16, U16),
             TdmsDataType::U32 => read_numeric_chunks!(u32, U32),
             TdmsDataType::U64 => read_numeric_chunks!(u64, U64),
-             // 字符串等变长类型处理较为复杂，这里简单处理或暂不支持
-             TdmsDataType::String => {
-                 // 需要逐个解析字符串
-                 Err(TdmsError::UnsupportedDataType(data_type as u32))
-             }
+            // 字符串等变长类型处理较为复杂，这里简单处理或暂不支持
+            TdmsDataType::String => {
+                // 需要逐个解析字符串
+                Err(TdmsError::UnsupportedDataType(data_type as u32))
+            }
             _ => Err(TdmsError::UnsupportedDataType(data_type as u32)),
         }
     }
-
 
     /// 获取文件路径
     pub fn path(&self) -> &Path {
@@ -227,9 +227,13 @@ impl MappedTdmsFile {
     }
 
     /// 获取指定通道的零拷贝视图
-    pub fn read_channel_view(&self, group_name: &str, channel_name: &str) -> Result<DataTypeView<'_>> {
+    pub fn read_channel_view(
+        &self,
+        group_name: &str,
+        channel_name: &str,
+    ) -> Result<DataTypeView<'_>> {
         let channel = self.file.channel(group_name, channel_name)?;
-        
+
         if channel.chunks.is_empty() {
             return Ok(DataTypeView::Void);
         }
@@ -242,21 +246,21 @@ impl MappedTdmsFile {
             ($t:ty, $variant:ident) => {{
                 let mut slices = Vec::with_capacity(channel.chunks.len());
                 let size = std::mem::size_of::<$t>();
-                
+
                 for chunk in &channel.chunks {
                     let start = chunk.offset as usize;
                     let end = start + (chunk.number_of_values as usize * size);
-                    
+
                     if end > self.mmap.len() {
                         return Err(TdmsError::Io(std::io::Error::new(
-                            std::io::ErrorKind::UnexpectedEof, 
+                            std::io::ErrorKind::UnexpectedEof,
                             "Chunk out of bounds"
                         )));
                     }
 
                     // 获取字节切片
                     let byte_slice = &self.mmap[start..end];
-                    
+
                     // 转换为对应类型的切片 (unsafe cast)
                     // 注意：这要求数据在内存中是正确对齐的。
                     // TDMS 文件通常是 packed 的，但基本类型通常是对齐的。
@@ -265,18 +269,18 @@ impl MappedTdmsFile {
                     // 更严格的做法是使用 `bytemuck` 或检查对齐。
                     // 这里为了演示零拷贝，假设对齐或 x86 环境。
                     let (_, typed_slice, _) = unsafe { byte_slice.align_to::<$t>() };
-                    
+
                     // 如果 align_to 返回了前缀或后缀，说明不对齐
                     if typed_slice.len() != chunk.number_of_values as usize {
                         // 不对齐，无法直接零拷贝为 &[T]
                         // 在这种情况下，我们可能需要 fallback 到 copy 或者报错。
                         // 为了严谨，这里报错或回退。
                         return Err(TdmsError::Io(std::io::Error::new(
-                            std::io::ErrorKind::InvalidData, 
+                            std::io::ErrorKind::InvalidData,
                             "Data alignment mismatch for zero-copy"
                         )));
                     }
-                    
+
                     slices.push(typed_slice);
                 }
                 Ok(DataTypeView::$variant(slices))
@@ -284,7 +288,7 @@ impl MappedTdmsFile {
         }
 
         if !cfg!(target_endian = "little") {
-             return Err(TdmsError::UnsupportedDataType(data_type as u32));
+            return Err(TdmsError::UnsupportedDataType(data_type as u32));
         }
 
         match data_type {

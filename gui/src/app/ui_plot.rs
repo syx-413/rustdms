@@ -21,7 +21,7 @@ impl WaveformApp {
                     .allow_scroll(false)
                     .allow_boxed_zoom(false);
 
-                let is_dark = ctx.style().visuals.dark_mode;
+                let is_dark = ctx.global_style().visuals.dark_mode;
                 let bg_color = if is_dark {
                     egui::Color32::from_rgba_unmultiplied(20, 20, 20, 150)
                 } else {
@@ -226,7 +226,7 @@ impl WaveformApp {
                 .label_formatter(|n, v| format!("{}\n{:.2} ms\n{:.4}", n, v.x, v.y))
                 .legend(Legend::default());
 
-            let is_dark = ctx.style().visuals.dark_mode;
+            let is_dark = ctx.global_style().visuals.dark_mode;
             let bg_color = if is_dark {
                 egui::Color32::from_rgba_unmultiplied(20, 20, 20, 180)
             } else {

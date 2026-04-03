@@ -1,4 +1,4 @@
-use crate::data_type::{PropertyValue, TdmsDataType};
+use crate::data_type::{DataType, PropertyValue, TdmsDataType};
 use std::collections::HashMap;
 
 /// 数据块索引，记录数据在文件中的位置
@@ -19,6 +19,8 @@ pub struct Channel {
     pub chunks: Vec<DataChunk>,
     /// 总数据点数
     pub total_samples: u64,
+    /// 实际数据（用于写入）
+    pub data: Option<DataType>,
 }
 
 impl Channel {
@@ -29,7 +31,14 @@ impl Channel {
             properties: HashMap::new(),
             chunks: Vec::new(),
             total_samples: 0,
+            data: None,
         }
+    }
+
+    pub fn with_data(mut self, data: DataType) -> Self {
+        self.total_samples = data.len() as u64;
+        self.data = Some(data);
+        self
     }
 
     pub fn add_chunk(&mut self, chunk: DataChunk) {

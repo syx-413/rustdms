@@ -9,7 +9,7 @@ impl WaveformApp {
         if self.show_cursors
             && let (Some(ta), Some(tb)) = (self.cursor_a, self.cursor_b)
         {
-            let is_dark = ctx.style().visuals.dark_mode;
+            let is_dark = ctx.global_style().visuals.dark_mode;
             let bg_color = if is_dark {
                 egui::Color32::from_rgba_unmultiplied(30, 30, 30, 180)
             } else {
@@ -20,7 +20,7 @@ impl WaveformApp {
                 .default_size([50.0, 50.0])
                 .default_pos([100.0, 300.0])
                 .frame(
-                    egui::Frame::window(ctx.style().as_ref())
+                    egui::Frame::window(ctx.global_style().as_ref())
                         .fill(bg_color)
                         .corner_radius(10.0)
                         .shadow(egui::Shadow::NONE),
@@ -71,9 +71,9 @@ impl WaveformApp {
                 });
         }
 
-        // --- 🎨 通道颜色设置 ---
+        // ---  通道颜色设置 ---
         if self.show_color_settings {
-            let is_dark = ctx.style().visuals.dark_mode;
+            let is_dark = ctx.global_style().visuals.dark_mode;
             let bg_color = if is_dark {
                 egui::Color32::from_rgba_unmultiplied(30, 30, 30, 180)
             } else {
@@ -86,7 +86,7 @@ impl WaveformApp {
                 .vscroll(true)
                 .open(&mut self.show_color_settings)
                 .frame(
-                    egui::Frame::window(ctx.style().as_ref())
+                    egui::Frame::window(ctx.global_style().as_ref())
                         .fill(bg_color)
                         .corner_radius(10.0)
                         .shadow(egui::Shadow::NONE),
@@ -153,10 +153,10 @@ impl WaveformApp {
                 });
         }
 
-        // --- 📺 通道选择器 ---
+        // ---  通道选择器 ---
         let mut selector_open = self.show_channel_selector;
         if selector_open {
-            let is_dark = ctx.style().visuals.dark_mode;
+            let is_dark = ctx.global_style().visuals.dark_mode;
             let bg_color = if is_dark {
                 egui::Color32::from_rgba_unmultiplied(20, 20, 20, 200)
             } else {
@@ -169,7 +169,7 @@ impl WaveformApp {
                 .vscroll(true)
                 .open(&mut selector_open)
                 .frame(
-                    egui::Frame::window(ctx.style().as_ref())
+                    egui::Frame::window(ctx.global_style().as_ref())
                         .fill(bg_color)
                         .corner_radius(10.0)
                         .shadow(egui::Shadow::NONE),
@@ -299,7 +299,7 @@ impl WaveformApp {
         // --- FFT 分析设置 ---
         let mut fft_open = self.show_fft_setup;
         if fft_open {
-            let is_dark = ctx.style().visuals.dark_mode;
+            let is_dark = ctx.global_style().visuals.dark_mode;
             let bg_color = if is_dark {
                 egui::Color32::from_rgba_unmultiplied(20, 20, 20, 200)
             } else {
@@ -312,7 +312,7 @@ impl WaveformApp {
                 .vscroll(true)
                 .open(&mut fft_open)
                 .frame(
-                    egui::Frame::window(ctx.style().as_ref())
+                    egui::Frame::window(ctx.global_style().as_ref())
                         .fill(bg_color)
                         .corner_radius(10.0)
                         .shadow(egui::Shadow::NONE),
@@ -326,7 +326,9 @@ impl WaveformApp {
                     ui.horizontal(|ui| {
                         if ui.button("☑ 全选").clicked() {
                             for n in &self.channel_names {
-                                if local_selected.len() >= 3 { break; }
+                                if local_selected.len() >= 3 {
+                                    break;
+                                }
                                 if !local_selected.contains(n) {
                                     local_selected.push(n.clone());
                                 }
@@ -351,72 +353,76 @@ impl WaveformApp {
                     ui.separator();
 
                     // 3-column grouping like 通道选择
-                    egui::ScrollArea::vertical().id_salt("fft_ch_scroll").show(ui, |ui| {
-                        ui.columns(3, |cols| {
-                            cols[0].vertical(|ui| {
-                                ui.heading("A 相");
-                                ui.separator();
-                                for name in &self.channel_names {
-                                    if name.contains("A相") {
-                                        let mut checked = local_selected.contains(name);
-                                        if ui.checkbox(&mut checked, name).changed() {
-                                            if checked {
-                                                if local_selected.len() < 3 {
-                                                    local_selected.push(name.clone());
+                    egui::ScrollArea::vertical()
+                        .id_salt("fft_ch_scroll")
+                        .show(ui, |ui| {
+                            ui.columns(3, |cols| {
+                                cols[0].vertical(|ui| {
+                                    ui.heading("A 相");
+                                    ui.separator();
+                                    for name in &self.channel_names {
+                                        if name.contains("A相") {
+                                            let mut checked = local_selected.contains(name);
+                                            if ui.checkbox(&mut checked, name).changed() {
+                                                if checked {
+                                                    if local_selected.len() < 3 {
+                                                        local_selected.push(name.clone());
+                                                    } else {
+                                                        local_overflow = true;
+                                                    }
                                                 } else {
-                                                    local_overflow = true;
+                                                    local_selected.retain(|n| n != name);
                                                 }
-                                            } else {
-                                                local_selected.retain(|n| n != name);
                                             }
                                         }
                                     }
-                                }
-                            });
+                                });
 
-                            cols[1].vertical(|ui| {
-                                ui.heading("B 相");
-                                ui.separator();
-                                for name in &self.channel_names {
-                                    if name.contains("B相") {
-                                        let mut checked = local_selected.contains(name);
-                                        if ui.checkbox(&mut checked, name).changed() {
-                                            if checked {
-                                                if local_selected.len() < 3 {
-                                                    local_selected.push(name.clone());
+                                cols[1].vertical(|ui| {
+                                    ui.heading("B 相");
+                                    ui.separator();
+                                    for name in &self.channel_names {
+                                        if name.contains("B相") {
+                                            let mut checked = local_selected.contains(name);
+                                            if ui.checkbox(&mut checked, name).changed() {
+                                                if checked {
+                                                    if local_selected.len() < 3 {
+                                                        local_selected.push(name.clone());
+                                                    } else {
+                                                        local_overflow = true;
+                                                    }
                                                 } else {
-                                                    local_overflow = true;
+                                                    local_selected.retain(|n| n != name);
                                                 }
-                                            } else {
-                                                local_selected.retain(|n| n != name);
                                             }
                                         }
                                     }
-                                }
-                            });
+                                });
 
-                            cols[2].vertical(|ui| {
-                                ui.heading("C 相 / 其他");
-                                ui.separator();
-                                for name in &self.channel_names {
-                                    if name.contains("C相") || (!name.contains("A相") && !name.contains("B相")) {
-                                        let mut checked = local_selected.contains(name);
-                                        if ui.checkbox(&mut checked, name).changed() {
-                                            if checked {
-                                                if local_selected.len() < 3 {
-                                                    local_selected.push(name.clone());
+                                cols[2].vertical(|ui| {
+                                    ui.heading("C 相 / 其他");
+                                    ui.separator();
+                                    for name in &self.channel_names {
+                                        if name.contains("C相")
+                                            || (!name.contains("A相") && !name.contains("B相"))
+                                        {
+                                            let mut checked = local_selected.contains(name);
+                                            if ui.checkbox(&mut checked, name).changed() {
+                                                if checked {
+                                                    if local_selected.len() < 3 {
+                                                        local_selected.push(name.clone());
+                                                    } else {
+                                                        local_overflow = true;
+                                                    }
                                                 } else {
-                                                    local_overflow = true;
+                                                    local_selected.retain(|n| n != name);
                                                 }
-                                            } else {
-                                                local_selected.retain(|n| n != name);
                                             }
                                         }
                                     }
-                                }
+                                });
                             });
                         });
-                    });
 
                     ui.separator();
 
@@ -447,14 +453,26 @@ impl WaveformApp {
                     // commit and act
                     self.fft_selected_channels = local_selected;
                     if local_overflow {
-                        self.show_toast("最多选择 3 个通道".to_string(), crate::toast::ToastNotificationType::Warning, 3.0);
+                        self.show_toast(
+                            "最多选择 3 个通道".to_string(),
+                            crate::toast::ToastNotificationType::Warning,
+                            3.0,
+                        );
                     }
                     if local_request_fft {
                         let start = self.fft_start_ms.unwrap_or(self.scroll_offset);
-                        let end = self.fft_end_ms.unwrap_or(self.scroll_offset + self.display_width_ms);
+                        let end = self
+                            .fft_end_ms
+                            .unwrap_or(self.scroll_offset + self.display_width_ms);
                         let channels = self.fft_selected_channels.clone();
-                        if let Err(e) = self.compute_fft(&channels, start, end, self.fft_window_hann) {
-                            self.show_toast(format!("FFT 失败: {}", e), crate::toast::ToastNotificationType::Error, 10.0);
+                        if let Err(e) =
+                            self.compute_fft(&channels, start, end, self.fft_window_hann)
+                        {
+                            self.show_toast(
+                                format!("FFT 失败: {}", e),
+                                crate::toast::ToastNotificationType::Error,
+                                10.0,
+                            );
                         } else {
                             self.show_fft_setup = false;
                         }
@@ -485,10 +503,22 @@ impl WaveformApp {
                                 // display mode selector
                                 ui.separator();
                                 ui.label("显示:");
-                                if ui.selectable_label(matches!(local_mode, crate::types::FftDisplayMode::Linear), "线性 (V)").clicked() {
+                                if ui
+                                    .selectable_label(
+                                        matches!(local_mode, crate::types::FftDisplayMode::Linear),
+                                        "线性 (V)",
+                                    )
+                                    .clicked()
+                                {
                                     self.fft_display_mode = crate::types::FftDisplayMode::Linear;
                                 }
-                                if ui.selectable_label(matches!(local_mode, crate::types::FftDisplayMode::Db), "dB").clicked() {
+                                if ui
+                                    .selectable_label(
+                                        matches!(local_mode, crate::types::FftDisplayMode::Db),
+                                        "dB",
+                                    )
+                                    .clicked()
+                                {
                                     self.fft_display_mode = crate::types::FftDisplayMode::Db;
                                 }
                                 ui.checkbox(&mut self.fft_show_peaks, "显示峰值");
@@ -501,32 +531,64 @@ impl WaveformApp {
                             };
                             ui.label(egui::RichText::new(unit_label).small());
 
-                            let plot = egui_plot::Plot::new("fft_plot").height(240.0).show_axes([true, true]).legend(egui_plot::Legend::default());
+                            let plot = egui_plot::Plot::new("fft_plot")
+                                .height(240.0)
+                                .show_axes([true, true])
+                                .legend(egui_plot::Legend::default());
                             plot.show(ui, |plot_ui| {
                                 for t in &local_res.traces {
                                     // prepare points according to display mode
-                                    let pts: Vec<[f64; 2]> = local_res.freqs.iter().cloned().zip(t.mags.iter().cloned()).map(|(f, m)| {
-                                        let y = match self.fft_display_mode {
-                                            crate::types::FftDisplayMode::Linear => m,
-                                            crate::types::FftDisplayMode::Db => 20.0 * m.log10().max(f64::NEG_INFINITY),
-                                        };
-                                        [f, y]
-                                    }).collect();
-                                    let color = egui::Color32::from_rgba_premultiplied(t.color[0], t.color[1], t.color[2], t.color[3]);
-                                    plot_ui.line(egui_plot::Line::new(t.name.clone(), egui_plot::PlotPoints::from(pts)).color(color).width(1.5));
+                                    let pts: Vec<[f64; 2]> = local_res
+                                        .freqs
+                                        .iter()
+                                        .cloned()
+                                        .zip(t.mags.iter().cloned())
+                                        .map(|(f, m)| {
+                                            let y = match self.fft_display_mode {
+                                                crate::types::FftDisplayMode::Linear => m,
+                                                crate::types::FftDisplayMode::Db => {
+                                                    20.0 * m.log10().max(f64::NEG_INFINITY)
+                                                }
+                                            };
+                                            [f, y]
+                                        })
+                                        .collect();
+                                    let color = egui::Color32::from_rgba_premultiplied(
+                                        t.color[0], t.color[1], t.color[2], t.color[3],
+                                    );
+                                    plot_ui.line(
+                                        egui_plot::Line::new(
+                                            t.name.clone(),
+                                            egui_plot::PlotPoints::from(pts),
+                                        )
+                                        .color(color)
+                                        .width(1.5),
+                                    );
 
                                     // peak annotation
                                     if self.fft_show_peaks {
                                         let peak_y = match self.fft_display_mode {
                                             crate::types::FftDisplayMode::Linear => t.peak_mag,
-                                             crate::types::FftDisplayMode::Db => 20.0 * t.peak_mag.log10().max(f64::NEG_INFINITY),
+                                            crate::types::FftDisplayMode::Db => {
+                                                20.0 * t.peak_mag.log10().max(f64::NEG_INFINITY)
+                                            }
                                         };
-                                        plot_ui.points(egui_plot::Points::new("pt", vec![[t.peak_freq, peak_y]]).color(color).radius(5.0));
-                                        plot_ui.text(egui_plot::Text::new(
-                                            format!("pk_{}", t.name),
-                                            [t.peak_freq, peak_y].into(),
-                                            format!("{:.3} Hz\n{:.3}", t.peak_freq, peak_y),
-                                        ).anchor(egui::Align2::CENTER_TOP));
+                                        plot_ui.points(
+                                            egui_plot::Points::new(
+                                                "pt",
+                                                vec![[t.peak_freq, peak_y]],
+                                            )
+                                            .color(color)
+                                            .radius(5.0),
+                                        );
+                                        plot_ui.text(
+                                            egui_plot::Text::new(
+                                                format!("pk_{}", t.name),
+                                                [t.peak_freq, peak_y].into(),
+                                                format!("{:.3} Hz\n{:.3}", t.peak_freq, peak_y),
+                                            )
+                                            .anchor(egui::Align2::CENTER_TOP),
+                                        );
                                     }
                                 }
                             });
@@ -544,7 +606,7 @@ impl WaveformApp {
 
         // --- 加载进度条 Overlay ---
         if let LoadingState::Loading(prog) = &self.loading_state {
-            let is_dark = ctx.style().visuals.dark_mode;
+            let is_dark = ctx.global_style().visuals.dark_mode;
             let bg_color = if is_dark {
                 egui::Color32::from_rgba_unmultiplied(30, 30, 30, 220)
             } else {
@@ -556,7 +618,7 @@ impl WaveformApp {
                 .resizable(false)
                 .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
                 .frame(
-                    egui::Frame::window(ctx.style().as_ref())
+                    egui::Frame::window(ctx.global_style().as_ref())
                         .fill(bg_color)
                         .corner_radius(16.0)
                         .stroke(egui::Stroke::new(1.0, egui::Color32::from_white_alpha(30)))
@@ -579,11 +641,14 @@ impl WaveformApp {
                                 // .text(format!("{:.1}%", prog.percentage * 100.0))
                                 .show_percentage()
                                 .fill(accent_blue)
-                                .corner_radius(8.0)
+                                .corner_radius(8.0),
                         );
-                        
                         ui.add_space(8.0);
-                        ui.label(egui::RichText::new(&prog.message).small().color(egui::Color32::from_gray(120)));
+                        ui.label(
+                            egui::RichText::new(&prog.message)
+                                .small()
+                                .color(egui::Color32::from_gray(120)),
+                        );
                         ui.add_space(15.0);
                     });
                 });
@@ -592,9 +657,9 @@ impl WaveformApp {
 
         // --- ❓ 帮助页面 ---
         if self.show_help {
-            let is_dark = ctx.style().visuals.dark_mode;
+            let is_dark = ctx.global_style().visuals.dark_mode;
             let bg_color = if is_dark {
-                egui::Color32::from_rgba_unmultiplied(30,30,30, 240)
+                egui::Color32::from_rgba_unmultiplied(30, 30, 30, 240)
             } else {
                 egui::Color32::from_rgba_unmultiplied(250, 250, 250, 240)
             };
@@ -608,7 +673,7 @@ impl WaveformApp {
                 .collapsible(false)
                 .open(&mut is_open)
                 .frame(
-                    egui::Frame::window(ctx.style().as_ref())
+                    egui::Frame::window(ctx.global_style().as_ref())
                         .fill(bg_color)
                         .corner_radius(12.0)
                         .shadow(egui::Shadow::NONE),
@@ -617,7 +682,6 @@ impl WaveformApp {
                     ui.vertical(|ui| {
                         ui.heading(egui::RichText::new("快捷操作").strong().color(egui::Color32::from_rgb(0, 150, 255)));
                         ui.add_space(8.0);
-                        
                         egui::Frame::new()
                             .fill(if is_dark { egui::Color32::from_gray(40) } else { egui::Color32::from_gray(235) })
                             .corner_radius(5.0)
@@ -643,17 +707,14 @@ impl WaveformApp {
                             ui.spacing_mut().item_spacing.y = 10.0;
                             ui.label(egui::RichText::new("📂 打开数据").strong());
                             ui.label("  支持 .csv 和 .tdms 格式。TDMS 会自动转换为 CSV 并在同级目录生成。");
-                            
                             // ui.label(egui::RichText::new("⚡ LOD 索引").strong());
                             // ui.label("  选项是否清理.lod 索引文件,其以保证极速预览。");
-                            
                             ui.label(egui::RichText::new("📏 测量工具").strong());
                             ui.label("  启用光标后，窗口会显示 A/B 点位的时间、幅值差及频率计算。");
 
                             ui.label(egui::RichText::new("🔖 标记工具").strong());
                             ui.label("  开启标记后，Ctrl+点击波形可添加标签，支持自定义备注文字。");
                         });
-                        
                         ui.add_space(25.0);
                         ui.vertical_centered(|ui| {
                              if ui.button(egui::RichText::new(" 关闭 ").size(16.0)).clicked() {
@@ -661,10 +722,12 @@ impl WaveformApp {
                              }
                         });
                         ui.add_space(25.0);
-                          ui.label(egui::RichText::new("Crete By 413").color(Color32::GRAY).strong());
+                          ui.label(egui::RichText::new("Made By 413").color(Color32::GRAY).strong());
                     });
                 });
-            if close_requested { is_open = false; }
+            if close_requested {
+                is_open = false;
+            }
             self.show_help = is_open;
         }
 
@@ -672,7 +735,7 @@ impl WaveformApp {
         if let Some(idx) = self.editing_marker_idx {
             if idx < self.markers.len() {
                 let mut is_open = true;
-                let is_dark = ctx.style().visuals.dark_mode;
+                let is_dark = ctx.global_style().visuals.dark_mode;
                 let bg_color = if is_dark {
                     egui::Color32::from_rgba_unmultiplied(30, 30, 30, 240)
                 } else {
@@ -684,35 +747,42 @@ impl WaveformApp {
                     .collapsible(false)
                     .open(&mut is_open)
                     .default_pos([500.0, 400.0])
-                    .default_size([220.0, 180.0])   
+                    .default_size([220.0, 180.0])
                     .frame(
-                        egui::Frame::window(ctx.style().as_ref())
+                        egui::Frame::window(ctx.global_style().as_ref())
                             .fill(bg_color)
                             .corner_radius(8.0)
                             .shadow(egui::Shadow::NONE),
                     )
                     .show(ctx, |ui| {
                         let mut delete_requested = false;
-                        
+
                         if let Some(marker) = self.markers.get_mut(idx) {
                             let m_color = egui::Color32::from_rgba_premultiplied(
-                                marker.color[0], marker.color[1], marker.color[2], marker.color[3]
+                                marker.color[0],
+                                marker.color[1],
+                                marker.color[2],
+                                marker.color[3],
                             );
-                            
+
                             ui.vertical(|ui| {
                                 // High-visibility coordinate display
                                 ui.group(|ui| {
                                     ui.vertical_centered(|ui| {
-                                        ui.label(egui::RichText::new(format!("{:.3} ms", marker.time))
-                                            .size(15.0)
-                                            .color(egui::Color32::GRAY));
-                                        
+                                        ui.label(
+                                            egui::RichText::new(format!("{:.3} ms", marker.time))
+                                                .size(15.0)
+                                                .color(egui::Color32::GRAY),
+                                        );
+
                                         ui.add_space(2.0);
-            
-                                        ui.label(egui::RichText::new(format!("{:.1} V", marker.value))
-                                            .size(22.0)
-                                            .color(m_color) // Use marker color for value
-                                            .strong());
+
+                                        ui.label(
+                                            egui::RichText::new(format!("{:.1} V", marker.value))
+                                                .size(22.0)
+                                                .color(m_color) // Use marker color for value
+                                                .strong(),
+                                        );
                                     });
                                 });
 
@@ -721,8 +791,8 @@ impl WaveformApp {
                                 ui.add_space(8.0);
                                 ui.label("备注内容:");
                                 let re = ui.text_edit_singleline(&mut marker.text);
-                                re.request_focus(); 
-                                
+                                re.request_focus();
+
                                 if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                                     self.editing_marker_idx = None;
                                 }
@@ -732,17 +802,26 @@ impl WaveformApp {
                                     ui.label("标记颜色:");
                                     ui.color_edit_button_srgba_unmultiplied(&mut marker.color);
                                 });
-                                
+
                                 ui.add_space(10.0);
                                 ui.horizontal(|ui| {
                                     if ui.button("确定").clicked() {
                                         self.editing_marker_idx = None;
                                     }
-                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                        if ui.button(egui::RichText::new("删除标记").color(egui::Color32::RED)).clicked() {
-                                            delete_requested = true;
-                                        }
-                                    });
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if ui
+                                                .button(
+                                                    egui::RichText::new("删除标记")
+                                                        .color(egui::Color32::RED),
+                                                )
+                                                .clicked()
+                                            {
+                                                delete_requested = true;
+                                            }
+                                        },
+                                    );
                                 });
                             });
                         }

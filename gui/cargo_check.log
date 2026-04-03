@@ -1,0 +1,199 @@
+warning: variable `segment_count` is assigned to, but never used
+  --> E:\Develop\rustdms\src\reader.rs:32:13
+   |
+32 |         let mut segment_count = 0;
+   |             ^^^^^^^^^^^^^^^^^
+   |
+   = note: consider using `_segment_count` instead
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `segment_count` is never read
+  --> E:\Develop\rustdms\src\reader.rs:41:21
+   |
+41 |                     segment_count += 1;
+   |                     ^^^^^^^^^^^^^^^^^^
+   |
+   = help: maybe it is overwritten before being read?
+   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: methods `read_raw_data_value` and `merge_data` are never used
+   --> E:\Develop\rustdms\src\reader.rs:438:8
+    |
+ 20 | impl<R: Read + Seek> TdmsReader<R> {
+    | ---------------------------------- methods in this implementation
+...
+438 |     fn read_raw_data_value(&mut self, i...
+    |        ^^^^^^^^^^^^^^^^^^^
+...
+564 |     fn merge_data(&self, existing: &Dat...
+    |        ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `rustdms` (lib) generated 3 warnings
+    Checking rstdms v2.0.0 (E:\Develop\rustdms\gui)
+warning: unused import: `crate::toast::ToastNotificationType`
+ --> src\app\ui_toolbar.rs:2:5
+  |
+2 | use crate::toast::ToastNotificationType;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+  --> src\app\ui_panels.rs:12:31
+   |
+12 |             let is_dark = ctx.style().visuals.dark_mode;
+   |                               ^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+  --> src\app\ui_panels.rs:23:45
+   |
+23 |                     egui::Frame::window(ctx.style().as_ref())
+   |                                             ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+  --> src\app\ui_panels.rs:76:31
+   |
+76 |             let is_dark = ctx.style().visuals.dark_mode;
+   |                               ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+  --> src\app\ui_panels.rs:89:45
+   |
+89 |                     egui::Frame::window(ctx.style().as_ref())
+   |                                             ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:159:31
+    |
+159 |             let is_dark = ctx.style().visuals.dark_mode;
+    |                               ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:172:45
+    |
+172 |                     egui::Frame::window(ctx.style().as_ref())
+    |                                             ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:302:31
+    |
+302 |             let is_dark = ctx.style().visuals.dark_mode;
+    |                               ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:315:45
+    |
+315 |                     egui::Frame::window(ctx.style().as_ref())
+    |                                             ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:609:31
+    |
+609 |             let is_dark = ctx.style().visuals.dark_mode;
+    |                               ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:621:45
+    |
+621 |                     egui::Frame::window(ctx.style().as_ref())
+    |                                             ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:660:31
+    |
+660 |             let is_dark = ctx.style().visuals.dark_mode;
+    |                               ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:676:45
+    |
+676 |                     egui::Frame::window(ctx.style().as_ref())
+    |                                             ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:738:35
+    |
+738 |                 let is_dark = ctx.style().visuals.dark_mode;
+    |                                   ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:752:49
+    |
+752 |                         egui::Frame::window(ctx.style().as_ref())
+    |                                                 ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+  --> src\app\ui_plot.rs:24:35
+   |
+24 |                 let is_dark = ctx.style().visuals.dark_mode;
+   |                                   ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_plot.rs:229:31
+    |
+229 |             let is_dark = ctx.style().visuals.dark_mode;
+    |                               ^^^^^
+
+error[E0308]: mismatched types
+   --> src\app\ui_toolbar.rs:19:29
+    |
+ 17 |                           .add_file_filter(
+    |                            --------------- arguments to this method are incorrect
+ 18 |                               "鏀寔鐨勬牸寮?(CSV, TDMS)",
+ 19 | /                             Arc::new(|p: &Path| {
+ 20 | |                                 let ext = p
+ 21 | |                                     .extension()
+ 22 | |                                     .unwrap_or_default()
+...   |
+ 25 | |                                 ext == "csv" || ext == "tdms"
+ 26 | |                             }),
+    | |______________________________^ expected `Filter<Path>`, found `Arc<{closure@ui_toolbar.rs:19:38}>`
+    |
+    = note: expected struct `egui_file_dialog::Filter<std::path::Path>`
+               found struct `Arc<{closure@src\app\ui_toolbar.rs:19:38: 19:48}>`
+note: method defined here
+   --> C:\Users\The41\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\egui-file-dialog-0.13.0\src\file_dialog.rs:738:12
+    |
+738 |     pub fn add_file_filter(mut self, name: &str, filter: Filter<Path>) -> Self {
+    |            ^^^^^^^^^^^^^^^
+
+error[E0308]: mismatched types
+   --> src\app\ui_toolbar.rs:49:29
+    |
+ 47 |                           .add_file_filter(
+    |                            --------------- arguments to this method are incorrect
+ 48 |                               "CSV 鏂囦欢",
+ 49 | /                             Arc::new(|p: &Path| {
+ 50 | |                                 p.extension()
+ 51 | |                                     .unwrap_or_default()
+ 52 | |                                     .eq_ignore_ascii_case("csv")
+ 53 | |                             }),
+    | |______________________________^ expected `Filter<Path>`, found `Arc<{closure@ui_toolbar.rs:49:38}>`
+    |
+    = note: expected struct `egui_file_dialog::Filter<std::path::Path>`
+               found struct `Arc<{closure@src\app\ui_toolbar.rs:49:38: 49:48}>`
+note: method defined here
+   --> C:\Users\The41\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\egui-file-dialog-0.13.0\src\file_dialog.rs:738:12
+    |
+738 |     pub fn add_file_filter(mut self, name: &str, filter: Filter<Path>) -> Self {
+    |            ^^^^^^^^^^^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+  --> src\toast.rs:64:42
+   |
+64 |                 egui::Frame::window(&ctx.style())
+   |                                          ^^^^^
+
+warning: unused import: `rayon::prelude`
+ --> src\data_loader.rs:1:5
+  |
+1 | use rayon::prelude::*;
+  |     ^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0308`.
+warning: `rstdms` (bin "rstdms") generated 19 warnings
+error: could not compile `rstdms` (bin "rstdms") due to 2 previous errors; 19 warnings emitted

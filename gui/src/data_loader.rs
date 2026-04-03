@@ -1,14 +1,15 @@
-use rayon::prelude::*;
 use rustdms::prelude::*;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
 
+type DataLoaderResult = std::result::Result<(HashMap<String, Vec<f64>>, f64), Box<dyn std::error::Error>>;
+
 fn load_csv_data<F>(
     path: &str,
     mut progress_callback: F,
-) -> std::result::Result<(HashMap<String, Vec<f64>>, f64), Box<dyn std::error::Error>>
+) -> DataLoaderResult
 where
     F: FnMut(f32, &str),
 {
@@ -70,7 +71,7 @@ where
 fn load_tdms_data<F>(
     path: &str,
     mut progress_callback: F,
-) -> std::result::Result<(HashMap<String, Vec<f64>>, f64), Box<dyn std::error::Error>>
+) -> DataLoaderResult
 where
     F: FnMut(f32, &str),
 {
@@ -137,7 +138,7 @@ where
 pub fn load_waveform_data<F>(
     file_path: &str,
     progress_callback: F,
-) -> std::result::Result<(HashMap<String, Vec<f64>>, f64), Box<dyn std::error::Error>>
+) -> DataLoaderResult
 where
     F: FnMut(f32, &str),
 {

@@ -1,11 +1,9 @@
 use super::WaveformApp;
-use crate::toast::ToastNotificationType;
 use crate::types::{PickerMode, YRangeMode};
 use eframe::egui;
 use egui_file_dialog::FileDialog;
 use std::path::Path;
 
-use std::sync::Arc;
 
 impl WaveformApp {
     pub fn render_toolbar(&mut self, ui: &mut egui::Ui, _ctx: &egui::Context) {
@@ -16,7 +14,7 @@ impl WaveformApp {
                     let mut d = FileDialog::new()
                         .add_file_filter(
                             "支持的格式 (CSV, TDMS)",
-                            Arc::new(|p| {
+                            egui_file_dialog::Filter::new(|p: &Path| {
                                 let ext = p
                                     .extension()
                                     .unwrap_or_default()
@@ -46,7 +44,7 @@ impl WaveformApp {
                     let mut d = FileDialog::new()
                         .add_file_filter(
                             "CSV 文件",
-                            Arc::new(|p| {
+                            egui_file_dialog::Filter::new(|p: &Path| {
                                 p.extension()
                                     .unwrap_or_default()
                                     .eq_ignore_ascii_case("csv")

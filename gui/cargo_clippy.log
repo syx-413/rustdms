@@ -1,0 +1,185 @@
+warning: variable `segment_count` is assigned to, but never used
+  --> E:\Develop\rustdms\src\reader.rs:32:13
+   |
+32 |         let mut segment_count = 0;
+   |             ^^^^^^^^^^^^^^^^^
+   |
+   = note: consider using `_segment_count` instead
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `segment_count` is never read
+  --> E:\Develop\rustdms\src\reader.rs:41:21
+   |
+41 |                     segment_count += 1;
+   |                     ^^^^^^^^^^^^^^^^^^
+   |
+   = help: maybe it is overwritten before being read?
+   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: methods `read_raw_data_value` and `merge_data` are never used
+   --> E:\Develop\rustdms\src\reader.rs:438:8
+    |
+ 20 | impl<R: Read + Seek> TdmsReader<R> {
+    | ---------------------------------- methods in this implementation
+...
+438 |     fn read_raw_data_value(&mut self, i...
+    |        ^^^^^^^^^^^^^^^^^^^
+...
+564 |     fn merge_data(&self, existing: &Dat...
+    |        ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `rustdms` (lib) generated 3 warnings
+    Checking rstdms v2.0.0 (E:\Develop\rustdms\gui)
+warning: unused import: `crate::toast::ToastNotificationType`
+ --> src\app\ui_toolbar.rs:2:5
+  |
+2 | use crate::toast::ToastNotificationType;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `std::sync::Arc`
+ --> src\app\ui_toolbar.rs:8:5
+  |
+8 | use std::sync::Arc;
+  |     ^^^^^^^^^^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+  --> src\app\ui_panels.rs:12:31
+   |
+12 |             let is_dark = ctx.style().visuals.dark_mode;
+   |                               ^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+  --> src\app\ui_panels.rs:23:45
+   |
+23 |                     egui::Frame::window(ctx.style().as_ref())
+   |                                             ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+  --> src\app\ui_panels.rs:76:31
+   |
+76 |             let is_dark = ctx.style().visuals.dark_mode;
+   |                               ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+  --> src\app\ui_panels.rs:89:45
+   |
+89 |                     egui::Frame::window(ctx.style().as_ref())
+   |                                             ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:159:31
+    |
+159 |             let is_dark = ctx.style().visuals.dark_mode;
+    |                               ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:172:45
+    |
+172 |                     egui::Frame::window(ctx.style().as_ref())
+    |                                             ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:302:31
+    |
+302 |             let is_dark = ctx.style().visuals.dark_mode;
+    |                               ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:315:45
+    |
+315 |                     egui::Frame::window(ctx.style().as_ref())
+    |                                             ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:609:31
+    |
+609 |             let is_dark = ctx.style().visuals.dark_mode;
+    |                               ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:621:45
+    |
+621 |                     egui::Frame::window(ctx.style().as_ref())
+    |                                             ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:660:31
+    |
+660 |             let is_dark = ctx.style().visuals.dark_mode;
+    |                               ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:676:45
+    |
+676 |                     egui::Frame::window(ctx.style().as_ref())
+    |                                             ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:738:35
+    |
+738 |                 let is_dark = ctx.style().visuals.dark_mode;
+    |                                   ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_panels.rs:752:49
+    |
+752 |                         egui::Frame::window(ctx.style().as_ref())
+    |                                                 ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+  --> src\app\ui_plot.rs:24:35
+   |
+24 |                 let is_dark = ctx.style().visuals.dark_mode;
+   |                                   ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+   --> src\app\ui_plot.rs:229:31
+    |
+229 |             let is_dark = ctx.style().visuals.dark_mode;
+    |                               ^^^^^
+
+warning: use of deprecated method `egui::Context::style`: Renamed to `global_style` to avoid confusion with `ui.style()`
+  --> src\toast.rs:64:42
+   |
+64 |                 egui::Frame::window(&ctx.style())
+   |                                          ^^^^^
+
+warning: unused import: `rayon::prelude`
+ --> src\data_loader.rs:1:5
+  |
+1 | use rayon::prelude::*;
+  |     ^^^^^^^^^^^^^^
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+  --> src\data_loader.rs:11:6
+   |
+11 | ) -> std::result::Result<(HashMap<String, Vec<f64>>, f64), Box<dyn std::error::Error>>
+   |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.94.0/index.html#type_complexity
+   = note: `#[warn(clippy::type_complexity)]` on by default
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+  --> src\data_loader.rs:73:6
+   |
+73 | ) -> std::result::Result<(HashMap<String, Vec<f64>>, f64), Box<dyn std::error::Error>>
+   |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.94.0/index.html#type_complexity
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> src\data_loader.rs:140:6
+    |
+140 | ) -> std::result::Result<(HashMap<String, Vec<f64>>, f64), Box<dyn std::error::Error>>
+    |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.94.0/index.html#type_complexity
+
+warning: `rstdms` (bin "rstdms") generated 23 warnings (run `cargo clippy --fix --bin "rstdms" -p rstdms` to apply 2 suggestions)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.04s

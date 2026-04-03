@@ -1,0 +1,69 @@
+warning: variable `segment_count` is assigned to, but never used
+  --> E:\Develop\rustdms\src\reader.rs:32:13
+   |
+32 |         let mut segment_count = 0;
+   |             ^^^^^^^^^^^^^^^^^
+   |
+   = note: consider using `_segment_count` instead
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `segment_count` is never read
+  --> E:\Develop\rustdms\src\reader.rs:41:21
+   |
+41 |                     segment_count += 1;
+   |                     ^^^^^^^^^^^^^^^^^^
+   |
+   = help: maybe it is overwritten before being read?
+   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: methods `read_raw_data_value` and `merge_data` are never used
+   --> E:\Develop\rustdms\src\reader.rs:438:8
+    |
+ 20 | impl<R: Read + Seek> TdmsReader<R> {
+    | ---------------------------------- methods in this implementation
+...
+438 |     fn read_raw_data_value(&mut self, i...
+    |        ^^^^^^^^^^^^^^^^^^^
+...
+564 |     fn merge_data(&self, existing: &Dat...
+    |        ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `rustdms` (lib) generated 3 warnings
+    Checking rstdms v2.0.0 (E:\Develop\rustdms\gui)
+warning: unused import: `rayon::prelude`
+ --> src\data_loader.rs:1:5
+  |
+1 | use rayon::prelude::*;
+  |     ^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+  --> src\data_loader.rs:11:6
+   |
+11 | ) -> std::result::Result<(HashMap<String, Vec<f64>>, f64), Box<dyn std::error::Error>>
+   |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.94.0/index.html#type_complexity
+   = note: `#[warn(clippy::type_complexity)]` on by default
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+  --> src\data_loader.rs:73:6
+   |
+73 | ) -> std::result::Result<(HashMap<String, Vec<f64>>, f64), Box<dyn std::error::Error>>
+   |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.94.0/index.html#type_complexity
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> src\data_loader.rs:140:6
+    |
+140 | ) -> std::result::Result<(HashMap<String, Vec<f64>>, f64), Box<dyn std::error::Error>>
+    |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.94.0/index.html#type_complexity
+
+warning: `rstdms` (bin "rstdms") generated 4 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.83s

@@ -177,7 +177,8 @@ impl WaveformApp {
 }
 
 impl eframe::App for WaveformApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, root_ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = root_ui.ctx().clone();
         self.process_background_events();
 
         let max_ms = self.total_duration_ms;
@@ -195,17 +196,20 @@ impl eframe::App for WaveformApp {
             self.measurement_source = self.selected_channels.iter().next().cloned();
         }
 
-        egui::CentralPanel::default().show(ctx, |ui| {
-            self.render_toolbar(ui, ctx);
+        egui::CentralPanel::default().show_inside(root_ui, |ui| {
+            self.render_toolbar(ui, &ctx);
             ui.separator();
             self.render_controls(ui);
             ui.separator();
-            self.render_plots(ui, ctx, max_ms);
+            self.render_plots(ui, &ctx, max_ms);
         });
 
-        self.render_panels(ctx);
-        self.file_dialog.update(ctx);
-        self.toast_notification.show(ctx);
+        // `render_panels`, `file_dialog`, and `toast_notification` all use panels that map over contexts. Give them ctx.
+        // Or wait, some of these might need to be drawn strictly inside `root_ui`!
+        // For now, providing `&ctx` works.
+        self.render_panels(&ctx);
+        self.file_dialog.update(&ctx);
+        self.toast_notification.show(&ctx);
     }
 }
 

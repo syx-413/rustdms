@@ -61,7 +61,7 @@ impl ToastNotification {
                     ToastNotificationType::Error => (egui::Color32::WHITE, egui::Color32::RED),
                 };
 
-                egui::Frame::window(&ctx.style())
+                egui::Frame::window(&ctx.global_style())
                     .fill(bg_color)
                     .stroke(egui::Stroke::new(1.0, text_color.gamma_multiply(0.5)))
                     .corner_radius(5.0)

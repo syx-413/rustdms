@@ -40,7 +40,7 @@ impl<R: Read + Seek> TdmsReader<R> {
                 Ok(segment) => {
                     segment_count += 1;
                     /*
-                    eprintln!("  Segment header: TOC={:?}, NextOffset={}, MetaDataLength={}", 
+                    eprintln!("  Segment header: TOC={:?}, NextOffset={}, MetaDataLength={}",
                        segment.header.toc, segment.header.next_segment_offset, segment.header.meta_data_length);
                     */
 
@@ -67,7 +67,7 @@ impl<R: Read + Seek> TdmsReader<R> {
                 Err(e) => return Err(e),
             }
         }
-        
+
         // eprintln!("Total segments found: {}", segments.len());
 
         // 处理所有 segments，构建文件结构
@@ -102,7 +102,7 @@ impl<R: Read + Seek> TdmsReader<R> {
         // 读取 raw data（如果存在）
         if header.toc.has_raw_data {
             let raw_data_start = self.current_position;
-            
+
             let length = if header.next_segment_offset == u64::MAX {
                 let current = self.reader.stream_position()?;
                 let end = self.reader.seek(SeekFrom::End(0))?;
@@ -160,7 +160,7 @@ impl<R: Read + Seek> TdmsReader<R> {
         // 读取对象数量
         let num_objects = self.reader.read_u32::<LittleEndian>()?;
         self.current_position += 4;
-        
+
         // eprintln!("    Metadata objects: {}", num_objects);
 
         for _ in 0..num_objects {
@@ -182,7 +182,9 @@ impl<R: Read + Seek> TdmsReader<R> {
                 // 与上一个 Segment 相同
                 // eprintln!("      Index: Same as previous");
                 if let Some(index) = self.cumulative_indices.get(&object_path) {
-                    metadata.raw_data_indices.insert(object_path.clone(), index.clone());
+                    metadata
+                        .raw_data_indices
+                        .insert(object_path.clone(), index.clone());
                     // eprintln!("      Copied index: type={:?}, count={}", index.data_type, index.number_of_values);
                 } else {
                     // eprintln!("      WARNING: Previous index not found for reuse for object: {}", object_path.as_str());
@@ -190,7 +192,7 @@ impl<R: Read + Seek> TdmsReader<R> {
             } else {
                 // 新的原始数据索引
                 // raw_data_index 是索引块的长度
-                
+
                 // 数据类型
                 let data_type_code = self.read_u32()?;
                 let data_type = TdmsDataType::from_u32(data_type_code)?;
@@ -200,23 +202,26 @@ impl<R: Read + Seek> TdmsReader<R> {
 
                 // 值数量
                 let number_of_values = self.read_u64()?;
-                
+
                 // eprintln!("      New Index: type={:?}, count={}", data_type, number_of_values);
 
                 // 如果是变长类型（如字符串），还有总大小
                 if data_type == TdmsDataType::String {
-                     let _total_size_bytes = self.read_u64()?;
+                    let _total_size_bytes = self.read_u64()?;
                 }
 
                 // 记录索引信息
                 if object_path.is_channel() {
-                     let raw_index = RawDataIndex {
+                    let raw_index = RawDataIndex {
                         data_type,
                         array_dimension,
                         number_of_values,
                     };
-                    metadata.raw_data_indices.insert(object_path.clone(), raw_index.clone());
-                    self.cumulative_indices.insert(object_path.clone(), raw_index);
+                    metadata
+                        .raw_data_indices
+                        .insert(object_path.clone(), raw_index.clone());
+                    self.cumulative_indices
+                        .insert(object_path.clone(), raw_index);
                 }
             }
 
@@ -307,7 +312,7 @@ impl<R: Read + Seek> TdmsReader<R> {
     fn build_file_structure(&mut self, segments: Vec<Segment>) -> Result<TdmsFile> {
         let mut file = TdmsFile::new("");
         let mut groups_map: HashMap<String, Group> = HashMap::new();
-        
+
         // 维护活动通道列表（顺序很重要）和它们的索引
         let mut active_channels: Vec<ObjectPath> = Vec::new();
         let mut active_indices: HashMap<ObjectPath, RawDataIndex> = HashMap::new();
@@ -320,13 +325,13 @@ impl<R: Read + Seek> TdmsReader<R> {
                     active_channels.clear();
                     // 注意：根据规范，has_new_obj_list 时旧的对象索引通常会失效，除非在由新列表重新定义的 metadata 中再次包含
                     // 但这里为了安全，我们还是先清理，依懒后续的 logic 重新填充
-                    active_indices.clear(); 
+                    active_indices.clear();
                 }
 
                 // 处理元数据并更新 active_channels
                 for obj in &metadata.objects {
                     let path = &obj.path;
-                    
+
                     // 维护顺序：如果不在列表中，且是追加模式，则添加
                     if !active_channels.contains(path) {
                         active_channels.push(path.clone());
@@ -364,7 +369,7 @@ impl<R: Read + Seek> TdmsReader<R> {
                         for (name, value) in &obj.properties {
                             channel.add_property(name.clone(), value.clone());
                         }
-                        
+
                         // 更新索引信息
                         if let Some(index) = metadata.raw_data_indices.get(path) {
                             active_indices.insert(path.clone(), index.clone());
@@ -379,43 +384,44 @@ impl<R: Read + Seek> TdmsReader<R> {
             // 2. 记录 Raw Data 索引信息 (不再读取数据到内存)
             if let Some(raw_data) = &segment.raw_data {
                 let mut current_raw_offset = raw_data.offset;
-                
+
                 // 按照 active_channels 的顺序记录数据位置
                 for path in &active_channels {
                     if let Some(index) = active_indices.get(path)
-                        && path.is_channel() {
-                            let (group_name, channel_name) =
-                                self.extract_channel_path(path.as_str())?;
-                            
-                            let group = groups_map
-                                .entry(group_name.clone())
-                                .or_insert_with(|| Group::new(group_name.clone()));
+                        && path.is_channel()
+                    {
+                        let (group_name, channel_name) =
+                            self.extract_channel_path(path.as_str())?;
 
-                            let channel = group
-                                .channels
-                                .entry(channel_name.clone())
-                                .or_insert_with(|| Channel::new(group_name.clone(), channel_name));
+                        let group = groups_map
+                            .entry(group_name.clone())
+                            .or_insert_with(|| Group::new(group_name.clone()));
 
-                            // 记录数据块信息
-                            channel.add_chunk(crate::channel::DataChunk {
-                                offset: current_raw_offset,
-                                number_of_values: index.number_of_values,
-                                data_type: index.data_type,
-                            });
+                        let channel = group
+                            .channels
+                            .entry(channel_name.clone())
+                            .or_insert_with(|| Channel::new(group_name.clone(), channel_name));
 
-                            // 计算下一个通道的偏移量
-                            // 注意：如果是变长类型（如字符串），这里逻辑会更复杂，目前主要支持固定长度类型
-                            if let Some(type_size) = index.data_type.size() {
-                                current_raw_offset += type_size as u64 * index.number_of_values;
-                            } else if index.data_type == TdmsDataType::String {
-                                // 字符串类型在元数据中没有直接给出总字节数，但在 Segment 级别可能有信息
-                                // 或者我们需要在读取 metadata 时把 total_size_bytes 存下来
-                                // 简化处理：目前假设索引中记录了总大小
-                                // 实际上，TdmsReader::read_metadata 中已经读过了 total_size_bytes
-                                // 我们需要把这个信息传递过来
-                                // TODO: 完善变长数据类型的偏移计算
-                            }
+                        // 记录数据块信息
+                        channel.add_chunk(crate::channel::DataChunk {
+                            offset: current_raw_offset,
+                            number_of_values: index.number_of_values,
+                            data_type: index.data_type,
+                        });
+
+                        // 计算下一个通道的偏移量
+                        // 注意：如果是变长类型（如字符串），这里逻辑会更复杂，目前主要支持固定长度类型
+                        if let Some(type_size) = index.data_type.size() {
+                            current_raw_offset += type_size as u64 * index.number_of_values;
+                        } else if index.data_type == TdmsDataType::String {
+                            // 字符串类型在元数据中没有直接给出总字节数，但在 Segment 级别可能有信息
+                            // 或者我们需要在读取 metadata 时把 total_size_bytes 存下来
+                            // 简化处理：目前假设索引中记录了总大小
+                            // 实际上，TdmsReader::read_metadata 中已经读过了 total_size_bytes
+                            // 我们需要把这个信息传递过来
+                            // TODO: 完善变长数据类型的偏移计算
                         }
+                    }
                 }
             }
         }

@@ -1,11 +1,11 @@
 {
-  "last_file_path": "E:\\Waveanaylis\\data\\apfDat20251119112749.tdms",
+  "last_file_path": "D:\\Desktop\\apfDat2025112314435.tdms",
   "points_per_cycle": 128,
   "default_y_range": {
-    "Fixed": 5000.0
+    "Fixed": 500.0
   },
   "max_plot_points": 8000,
   "external_cli_path": null,
-  "keep_lod": true,
+  "keep_lod": false,
   "fullscreen": false
 }

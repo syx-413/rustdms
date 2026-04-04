@@ -69,14 +69,6 @@ impl LodManager {
 
         // 计算偏移量
         // 每个 Level 的起始位置需要预先计算并存放在文件头或元数据中
-        // 为了简单，我们规定：
-        // Level 1: 偏移 0
-        // Level 2: 偏移 Level 1 的长度
-        // ...
-
-        // 改进：元数据中存储每个 Level 的起始偏移
-        // 这里简化：每个通道文件内按顺序存放 Level 1, 2, 3...
-
         let mut current_offset = 0u64;
         for i in 1..level {
             let points_at_level = meta.total_points.div_ceil(meta.levels[i - 1]);
@@ -96,7 +88,6 @@ impl LodManager {
             unsafe { std::slice::from_raw_parts(buffer.as_ptr() as *const MinMaxPair, count) };
 
         // 将 [min, max] 对转换为 [time, value] 点用于渲染
-        // 注意：LOD 通常用于宏观查看，所以我们将 min 和 max 都作为点返回
         let mut points = Vec::with_capacity(count * 2);
         let factor = if level == 0 {
             1.0
@@ -151,7 +142,12 @@ impl LodGenerator {
 
             progress_callback(
                 ch_idx as f32 / total_channels as f32,
-                &format!("LOD 生成中: {} ({}/{})", channel, ch_idx + 1, total_channels),
+                &format!(
+                    "LOD 生成中: {} ({}/{})",
+                    channel,
+                    ch_idx + 1,
+                    total_channels
+                ),
             );
 
             for &step in &levels {

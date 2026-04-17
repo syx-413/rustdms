@@ -4,7 +4,6 @@ use eframe::egui;
 use egui_file_dialog::FileDialog;
 use std::path::Path;
 
-
 impl WaveformApp {
     pub fn render_toolbar(&mut self, ui: &mut egui::Ui, _ctx: &egui::Context) {
         let _response = ui

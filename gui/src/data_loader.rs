@@ -4,12 +4,12 @@ use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
 
-type DataLoaderResult = std::result::Result<(HashMap<String, Vec<f64>>, f64), Box<dyn std::error::Error>>;
+type WaveformData = HashMap<String, Vec<f64>>;
+type SampleRate = f64;
+type DataLoaderError = Box<dyn std::error::Error>;
+type DataLoaderResult = std::result::Result<(WaveformData, SampleRate), DataLoaderError>;
 
-fn load_csv_data<F>(
-    path: &str,
-    mut progress_callback: F,
-) -> DataLoaderResult
+fn load_csv_data<F>(path: &str, mut progress_callback: F) -> DataLoaderResult
 where
     F: FnMut(f32, &str),
 {
@@ -60,7 +60,7 @@ where
 
     // 3. 组装结果
     // 将表头名称和对应的列数据组合进 HashMap
-    let mut data_map: HashMap<String, Vec<f64>> = HashMap::with_capacity(clean_headers.len());
+    let mut data_map: WaveformData = HashMap::with_capacity(clean_headers.len());
     for (header, col_data) in clean_headers.into_iter().zip(columns.into_iter()) {
         data_map.insert(header, col_data);
     }
@@ -68,10 +68,7 @@ where
     Ok((data_map, 0.0))
 }
 
-fn load_tdms_data<F>(
-    path: &str,
-    mut progress_callback: F,
-) -> DataLoaderResult
+fn load_tdms_data<F>(path: &str, mut progress_callback: F) -> DataLoaderResult
 where
     F: FnMut(f32, &str),
 {
@@ -135,10 +132,7 @@ where
     Ok((data_map, sample_rate))
 }
 
-pub fn load_waveform_data<F>(
-    file_path: &str,
-    progress_callback: F,
-) -> DataLoaderResult
+pub fn load_waveform_data<F>(file_path: &str, progress_callback: F) -> DataLoaderResult
 where
     F: FnMut(f32, &str),
 {
@@ -151,4 +145,3 @@ where
         _ => Err("不支持的文件格式 (支持 .csv, .tdms)".into()),
     }
 }
-

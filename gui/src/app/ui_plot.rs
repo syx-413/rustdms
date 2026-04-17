@@ -8,6 +8,28 @@ use egui_plot::{
 use std::time::Instant;
 
 impl WaveformApp {
+    fn estimate_overview_bucket_width_ms(&self) -> f64 {
+        self.selected_channels
+            .iter()
+            .filter_map(|name| {
+                let raw_len = self.raw_data.get(name)?.len();
+                let overview_len = self.overview_data.get(name)?.len();
+                if raw_len == 0 || overview_len == 0 {
+                    return None;
+                }
+
+                let bucket_count = if overview_len >= raw_len {
+                    overview_len
+                } else {
+                    (overview_len / 2).max(1)
+                };
+
+                Some((raw_len as f64 * self.ms_per_point) / bucket_count as f64)
+            })
+            .reduce(f64::min)
+            .unwrap_or(self.ms_per_point.max(0.1))
+    }
+
     pub fn render_plots(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, max_ms: f64) {
         if !self.selected_channels.is_empty() {
             // 1. Overview Plot
@@ -32,28 +54,25 @@ impl WaveformApp {
                     ui.style_mut().visuals.window_fill = bg_color;
                     ui.style_mut().visuals.window_corner_radius = 8.0.into();
                     overview_plot.show(ui, |plot_ui| {
-                        for name in &self.selected_channels {
+                        for name in &self.channel_names {
+                            if !self.selected_channels.contains(name) {
+                                continue;
+                            }
                             if let Some(pts) = self.overview_data.get(name) {
                                 let color = self.get_channel_color(name);
                                 plot_ui.line(
-                                    Line::new(name, PlotPoints::from(pts.clone()))
+                                    Line::new(name, PlotPoints::from(pts.as_ref()))
                                         .color(color)
                                         .width(1.0),
                                 );
                             }
                         }
 
-                        let mut max_ov_val: f64 = 0.0;
-                        for name in &self.selected_channels {
-                            if let Some(pts) = self.overview_data.get(name) {
-                                for p in pts {
-                                    let abs_v = p[1].abs();
-                                    if abs_v > max_ov_val {
-                                        max_ov_val = abs_v;
-                                    }
-                                }
-                            }
-                        }
+                        let mut max_ov_val = self
+                            .selected_channels
+                            .iter()
+                            .filter_map(|name| self.channel_peak_abs.get(name).copied())
+                            .fold(0.0_f64, f64::max);
                         if max_ov_val == 0.0 {
                             max_ov_val = 1.0;
                         }
@@ -83,8 +102,12 @@ impl WaveformApp {
                             && let Some(pointer) = plot_ui.pointer_coordinate()
                             && plot_ui.ctx().input(|i| i.pointer.primary_down())
                         {
-                            let half_width = self.display_width_ms / 2.0;
-                            let new_offset = pointer.x - half_width;
+                            let bucket_width = self.estimate_overview_bucket_width_ms();
+                            let bucket_start =
+                                (pointer.x / bucket_width).floor().max(0.0) * bucket_width;
+                            let target_width = self.display_width_ms.max(bucket_width);
+                            let new_offset = bucket_start + (bucket_width - target_width) * 0.5;
+                            self.display_width_ms = target_width.min(max_ms.max(bucket_width));
                             let max_scroll = (max_ms - self.display_width_ms).max(0.0);
                             self.scroll_offset = new_offset.clamp(0.0, max_scroll);
                             self.should_set_plot_x_bounds = true;
@@ -109,8 +132,17 @@ impl WaveformApp {
             self.cached_range = (d_min, d_max);
 
             let start_downsample = Instant::now();
-            let selected_vec: Vec<String> = self.selected_channels.iter().cloned().collect();
-            let to_plot: Vec<(String, egui::Color32, Vec<[f64; 2]>)> = selected_vec
+            let selected_vec: Vec<String> = self
+                .channel_names
+                .iter()
+                .filter(|name| self.selected_channels.contains(*name))
+                .cloned()
+                .collect();
+            let to_plot: Vec<(
+                String,
+                egui::Color32,
+                std::sync::Arc<[egui_plot::PlotPoint]>,
+            )> = selected_vec
                 .into_iter()
                 .filter_map(|n| {
                     let pts = self.get_displayed_points_for_channel(&n);
@@ -238,8 +270,12 @@ impl WaveformApp {
                     ui.style_mut().visuals.window_fill = bg_color;
                     ui.style_mut().visuals.window_corner_radius = 8.0.into();
                     plot.show(ui, |p_ui| {
-                        for (n, c, pts) in to_plot {
-                            p_ui.line(Line::new(n, PlotPoints::from(pts)).color(c).width(2.0));
+                        for (n, c, pts) in &to_plot {
+                            p_ui.line(
+                                Line::new(n.clone(), PlotPoints::from(pts.as_ref()))
+                                    .color(*c)
+                                    .width(2.0),
+                            );
                         }
                         if self.show_cursors {
                             let val_a = self

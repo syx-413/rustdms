@@ -1,4 +1,8 @@
 mod data_ops;
+mod ui_channel_selector;
+mod ui_fft;
+mod ui_help;
+mod ui_marker_editor;
 mod ui_panels;
 mod ui_plot;
 mod ui_toolbar;
@@ -9,7 +13,7 @@ use crate::types::{LoadingProgress, LoadingState, PerformanceStats, PickerMode, 
 use eframe::egui;
 use egui_file_dialog::FileDialog;
 use std::collections::{HashMap, HashSet};
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 
 type LoadResult = Result<(HashMap<String, Vec<f64>>, f64), String>;
 type LoadRx = mpsc::Receiver<LoadResult>;
@@ -22,7 +26,8 @@ pub struct WaveformApp {
 
     // --- 数据部分 ---
     raw_data: HashMap<String, Vec<f64>>,
-    overview_data: HashMap<String, Vec<[f64; 2]>>,
+    overview_data: HashMap<String, Arc<[egui_plot::PlotPoint]>>,
+    channel_peak_abs: HashMap<String, f64>,
     selected_channels: HashSet<String>,
     channel_names: Vec<String>,
     channel_groups: HashMap<String, crate::types::ChannelGroup>,
@@ -37,7 +42,7 @@ pub struct WaveformApp {
     max_plot_points: usize,
 
     // 缓存相关
-    cached_downsampled_data: HashMap<String, Vec<[f64; 2]>>,
+    cached_downsampled_data: HashMap<String, Arc<[egui_plot::PlotPoint]>>,
     cached_range: (f64, f64),
 
     // --- 工具与状态 ---
@@ -114,6 +119,7 @@ impl WaveformApp {
             picker_mode: PickerMode::None,
             raw_data: HashMap::new(),
             overview_data: HashMap::new(),
+            channel_peak_abs: HashMap::new(),
             selected_channels: HashSet::new(),
             channel_names: Vec::new(),
             channel_groups: HashMap::new(),

@@ -38,8 +38,6 @@ impl ChannelGroup {
             ChannelGroup::Other
         }
     }
-
-
 }
 
 // 性能统计
@@ -63,9 +61,9 @@ impl PerformanceStats {
 #[derive(Debug, PartialEq, Eq)]
 pub enum PickerMode {
     None,
-    OpenDataFile,    // 打开 CSV
+    OpenDataFile,       // 打开 CSV
     SetExternalToolCli, // 设置 CLI 工具路径
-    ExportData,      // 导出数据
+    ExportData,         // 导出数据
 }
 
 // 加载进度信息
@@ -97,7 +95,7 @@ pub struct FftTrace {
 pub struct FftResults {
     pub freqs: Vec<f64>,
     pub traces: Vec<FftTrace>,
-} 
+}
 
 // 加载状态
 #[derive(Debug)]

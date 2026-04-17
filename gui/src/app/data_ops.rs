@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 
 impl WaveformApp {
     pub fn show_toast(
@@ -65,7 +65,7 @@ impl WaveformApp {
         let (data_tx, data_rx) = mpsc::channel();
         let (prog_tx, prog_rx) = mpsc::channel();
         let path_clone = file_path.to_string();
-        
+
         self.loading_state = LoadingState::Loading(LoadingProgress {
             percentage: 0.0,
             message: "准备中...".to_string(),
@@ -77,7 +77,7 @@ impl WaveformApp {
 
         std::thread::spawn(move || {
             let current_sample_rate = 1.0 / (default_ms_per_point / 1000.0);
-            
+
             let result = load_waveform_data(&path_clone, |pct, msg| {
                 let _ = prog_tx.send(LoadingProgress {
                     percentage: pct,
@@ -87,8 +87,12 @@ impl WaveformApp {
 
             match result {
                 Ok((data, rate)) => {
-                    let final_rate = if rate > 0.0 { rate } else { current_sample_rate };
-                    
+                    let final_rate = if rate > 0.0 {
+                        rate
+                    } else {
+                        current_sample_rate
+                    };
+
                     let manager = crate::lod::LodManager::new();
                     let max_pts = data.values().map(|v| v.len()).max().unwrap_or(0);
                     if max_pts > 1_000_000 && !manager.is_lod_available(&path_clone) {
@@ -179,16 +183,27 @@ impl WaveformApp {
         let init_width = 3.0 * self.ms_per_cycle;
 
         let mut overview_map = HashMap::new();
+        let mut channel_peak_abs = HashMap::new();
         // 优化：直接使用引用而不是克隆数据，downsample_minmax 已经接受 slice
         for name in &channel_names {
             if let Some(data) = raw_data.get(name) {
-                let pts = downsample_minmax(data, 0, data.len(), 2000, self.ms_per_point);
+                let peak_abs = data
+                    .iter()
+                    .fold(0.0_f64, |max_abs, &value| max_abs.max(value.abs()));
+                let pts: Arc<[egui_plot::PlotPoint]> = Arc::from(
+                    downsample_minmax(data, 0, data.len(), 2000, self.ms_per_point)
+                        .into_iter()
+                        .map(Into::into)
+                        .collect::<Vec<egui_plot::PlotPoint>>(),
+                );
+                channel_peak_abs.insert(name.clone(), peak_abs);
                 overview_map.insert(name.clone(), pts);
             }
         }
 
         self.raw_data = raw_data;
         self.overview_data = overview_map;
+        self.channel_peak_abs = channel_peak_abs;
         self.channel_names = sorted_names;
         self.channel_groups = channel_groups;
         self.selected_channels = selected_channels;
@@ -241,10 +256,13 @@ impl WaveformApp {
         );
     }
 
-    pub fn get_displayed_points_for_channel(&mut self, channel: &str) -> Vec<[f64; 2]> {
+    pub fn get_displayed_points_for_channel(
+        &mut self,
+        channel: &str,
+    ) -> Arc<[egui_plot::PlotPoint]> {
         let data = match self.raw_data.get(channel) {
             Some(d) => d,
-            None => return Vec::new(),
+            None => return Arc::from([]),
         };
         let len = data.len();
         let buf = (self.display_width_ms * 0.1).max(2.0);
@@ -256,19 +274,19 @@ impl WaveformApp {
         let e_idx = ((l_max * inv_ms).ceil() as usize).min(len);
 
         if s_idx >= e_idx || len == 0 {
-            return Vec::new();
+            return Arc::from([]);
         }
 
         let changed =
             (self.cached_range.0 - l_min).abs() > 0.5 || (self.cached_range.1 - l_max).abs() > 0.5;
         if !changed && let Some(cached) = self.cached_downsampled_data.get(channel) {
             self.perf_stats.cache_hits += 1;
-            return cached.clone();
+            return Arc::clone(cached);
         }
 
         self.perf_stats.cache_misses += 1;
         let num_visible = e_idx - s_idx;
-        let mut downsampled = Vec::new();
+        let mut downsampled: Vec<egui_plot::PlotPoint> = Vec::new();
         let mut used_lod = false;
 
         if let Some(meta) = &self.lod_meta
@@ -290,7 +308,7 @@ impl WaveformApp {
             {
                 downsampled = lod_points
                     .into_iter()
-                    .map(|[idx, val]| [idx * self.ms_per_point, val])
+                    .map(|[idx, val]| egui_plot::PlotPoint::new(idx * self.ms_per_point, val))
                     .collect();
                 used_lod = true;
             }
@@ -305,17 +323,23 @@ impl WaveformApp {
                     self.max_plot_points / 2,
                     self.ms_per_point,
                 )
+                .into_iter()
+                .map(Into::into)
+                .collect()
             } else {
                 data[s_idx..e_idx]
                     .iter()
                     .enumerate()
-                    .map(|(i, &v)| [(s_idx + i) as f64 * self.ms_per_point, v])
+                    .map(|(i, &v)| {
+                        egui_plot::PlotPoint::new((s_idx + i) as f64 * self.ms_per_point, v)
+                    })
                     .collect()
             };
         }
 
+        let downsampled: Arc<[egui_plot::PlotPoint]> = Arc::from(downsampled);
         self.cached_downsampled_data
-            .insert(channel.to_string(), downsampled.clone());
+            .insert(channel.to_string(), Arc::clone(&downsampled));
         downsampled
     }
 
@@ -346,17 +370,12 @@ impl WaveformApp {
     }
 
     pub fn auto_scale_y(&mut self) {
-        let mut max_abs_val: f64 = 0.0;
-        for channel in &self.selected_channels {
-            if let Some(data) = self.raw_data.get(channel) {
-                for &val in data {
-                    let abs_val = val.abs();
-                    if abs_val > max_abs_val {
-                        max_abs_val = abs_val;
-                    }
-                }
-            }
-        }
+        let max_abs_val = self
+            .selected_channels
+            .iter()
+            .filter_map(|channel| self.channel_peak_abs.get(channel).copied())
+            .fold(0.0_f64, f64::max);
+
         if max_abs_val > 0.0 {
             let range = (max_abs_val * 1.1).ceil();
             self.y_range_mode = YRangeMode::Fixed(range);
@@ -561,7 +580,7 @@ impl WaveformApp {
                 }
             }
             writeln!(writer, "{}", row.join(","))
-                            .map_err(|e| format!("写入数据行 {} 失败: {}", i, e))?;
+                .map_err(|e| format!("写入数据行 {} 失败: {}", i, e))?;
             // 每1000行更新一次进度（或每1%）
             if i % 1000 == 0 || i == max_len - 1 {
                 let progress = (i as f32) / (max_len as f32);
@@ -638,7 +657,7 @@ where
             }
         }
         writeln!(writer, "{}", row.join(","))
-                        .map_err(|e| format!("写入数据行 {} 失败: {}", i, e))?;
+            .map_err(|e| format!("写入数据行 {} 失败: {}", i, e))?;
         // 每1000行更新一次进度（或每1%）
         if i % 1000 == 0 || i == max_len - 1 {
             let progress = (i as f32) / (max_len as f32);

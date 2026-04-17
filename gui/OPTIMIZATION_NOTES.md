@@ -151,3 +151,4 @@ Current status:
 
 - A previous render-cache optimization caused waveform inaccuracies during zoom and was rolled back.
 - Any future data-path optimization should avoid changing cache semantics unless verified against real zoom workflows.
+codex resume 019d9bf2-8846-7ab0-837a-248f1af56dd3

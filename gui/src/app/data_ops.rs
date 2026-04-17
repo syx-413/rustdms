@@ -3,7 +3,8 @@ use crate::data_loader::load_waveform_data;
 use crate::helpers::{downsample_minmax, generate_default_color};
 use crate::toast::ToastNotificationType;
 use crate::types::{
-    ChannelGroup, LoadingProgress, LoadingState, PerformanceStats, PickerMode, YRangeMode,
+    ChannelGroup, FftPeak, FftWindowType, LoadingProgress, LoadingState, PerformanceStats,
+    PickerMode, YRangeMode,
 };
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
@@ -13,6 +14,47 @@ use std::path::Path;
 use std::sync::{Arc, mpsc};
 
 impl WaveformApp {
+    fn fft_window_value(window_type: FftWindowType, i: usize, len: usize) -> f64 {
+        if len <= 1 {
+            return 1.0;
+        }
+        let phase = 2.0 * std::f64::consts::PI * i as f64 / ((len - 1) as f64);
+        match window_type {
+            FftWindowType::Rectangular => 1.0,
+            FftWindowType::Hann => 0.5 * (1.0 - phase.cos()),
+            FftWindowType::Hamming => 0.54 - 0.46 * phase.cos(),
+            FftWindowType::Blackman => 0.42 - 0.5 * phase.cos() + 0.08 * (2.0 * phase).cos(),
+        }
+    }
+
+    fn find_top_fft_peaks(freqs: &[f64], mags: &[f64], max_count: usize) -> Vec<FftPeak> {
+        if freqs.len() < 3 || mags.len() < 3 {
+            return Vec::new();
+        }
+
+        let mut peaks = Vec::new();
+        for i in 1..mags.len() - 1 {
+            let current = mags[i];
+            if freqs[i] <= 0.0 {
+                continue;
+            }
+            if current > mags[i - 1] && current >= mags[i + 1] {
+                peaks.push(FftPeak {
+                    freq: freqs[i],
+                    mag: current,
+                });
+            }
+        }
+
+        peaks.sort_by(|a, b| {
+            b.mag
+                .partial_cmp(&a.mag)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        peaks.truncate(max_count);
+        peaks
+    }
+
     pub fn show_toast(
         &mut self,
         message: String,
@@ -389,7 +431,7 @@ impl WaveformApp {
         channels: &[String],
         start_ms: f64,
         end_ms: f64,
-        use_hann: bool,
+        window_type: FftWindowType,
     ) -> Result<(), String> {
         if channels.is_empty() {
             return Err("请至少选择一个通道进行FFT分析".to_string());
@@ -427,12 +469,8 @@ impl WaveformApp {
             let mut input = vec![0.0_f64; nfft];
             for i in 0..len {
                 let mut v = data[start_idx + i];
-                if use_hann {
-                    let w = 0.5
-                        * (1.0
-                            - (2.0 * std::f64::consts::PI * i as f64 / ((len - 1) as f64)).cos());
-                    v *= w;
-                }
+                let w = Self::fft_window_value(window_type, i, len);
+                v *= w;
                 input[i] = v;
             }
 
@@ -452,18 +490,12 @@ impl WaveformApp {
             let mut mags = Vec::with_capacity(half);
 
             // compute coherent gain for the applied window (if any)
-            let cg = if use_hann {
-                let mut sum_w = 0.0_f64;
-                for i in 0..len {
-                    let w = 0.5
-                        * (1.0
-                            - (2.0 * std::f64::consts::PI * i as f64 / ((len - 1) as f64)).cos());
-                    sum_w += w;
-                }
+            let sum_w = (0..len)
+                .map(|i| Self::fft_window_value(window_type, i, len))
+                .sum::<f64>();
+            let cg = {
                 let g = sum_w / (len as f64);
                 if g == 0.0 { 1.0 } else { g }
-            } else {
-                1.0
             };
 
             for (k, c) in spectrum.iter().enumerate() {
@@ -498,20 +530,27 @@ impl WaveformApp {
             return Err("没有生成FFT结果".to_string());
         }
         let freqs = results[0].1.clone();
+        let nfft = (freqs.len().saturating_sub(1)) * 2;
+        let resolution_hz = if nfft > 0 {
+            sample_rate / nfft as f64
+        } else {
+            0.0
+        };
         let mut traces = Vec::new();
 
         use std::cmp::Ordering;
         for (name, _f, mags, color) in results {
             // find peak
-            let mut peak_idx: usize = 0;
+            let mut peak_idx: usize = 1.min(mags.len().saturating_sub(1));
             let mut peak_mag = 0.0_f64;
-            for (i, &m) in mags.iter().enumerate() {
+            for (i, &m) in mags.iter().enumerate().skip(1) {
                 if m.partial_cmp(&peak_mag).unwrap_or(Ordering::Equal) == Ordering::Greater {
                     peak_mag = m;
                     peak_idx = i;
                 }
             }
             let peak_freq = freqs.get(peak_idx).copied().unwrap_or(0.0);
+            let top_peaks = Self::find_top_fft_peaks(&freqs, &mags, 5);
 
             let rgba = color.to_array();
             traces.push(crate::types::FftTrace {
@@ -520,10 +559,20 @@ impl WaveformApp {
                 color: [rgba[0], rgba[1], rgba[2], rgba[3]],
                 peak_freq,
                 peak_mag,
+                top_peaks,
             });
         }
 
-        self.fft_results = Some(crate::types::FftResults { freqs, traces });
+        self.fft_results = Some(crate::types::FftResults {
+            freqs,
+            traces,
+            sample_rate_hz: sample_rate,
+            nfft,
+            resolution_hz,
+            start_ms,
+            end_ms,
+            window_type,
+        });
         self.show_fft_window = true;
         Ok(())
     }

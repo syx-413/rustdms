@@ -1,11 +1,11 @@
 {
-  "last_file_path": "D:\\Desktop\\Labwindowscvi\\CERG_V1.0_26002\\Dat2026-4-17-17-20-5.tdms",
+  "last_file_path": "D:\\Desktop\\Labwindowscvi\\CERG_V1.0_26002\\Dat2026-4-17-10-55-59.tdms",
   "points_per_cycle": 128,
   "default_y_range": {
     "Fixed": 500.0
   },
   "max_plot_points": 8000,
   "external_cli_path": null,
-  "keep_lod": false,
+  "keep_lod": true,
   "fullscreen": false
 }

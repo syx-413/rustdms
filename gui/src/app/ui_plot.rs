@@ -8,6 +8,9 @@ use egui_plot::{
 use std::time::Instant;
 
 impl WaveformApp {
+    const MARKER_LABELS_MAX_WIDTH_MS: f64 = 400.0;
+    const MARKER_POINTS_MAX_WIDTH_MS: f64 = 4000.0;
+
     fn estimate_overview_bucket_width_ms(&self) -> f64 {
         self.selected_channels
             .iter()
@@ -130,6 +133,10 @@ impl WaveformApp {
             self.x_min = d_min;
             self.x_max = d_max;
             self.cached_range = (d_min, d_max);
+            let show_marker_points =
+                self.show_markers && self.display_width_ms <= Self::MARKER_POINTS_MAX_WIDTH_MS;
+            let show_marker_labels =
+                show_marker_points && self.display_width_ms <= Self::MARKER_LABELS_MAX_WIDTH_MS;
 
             let start_downsample = Instant::now();
             let selected_vec: Vec<String> = self
@@ -164,7 +171,7 @@ impl WaveformApp {
             }
             let mut precalc_markers = Vec::new();
 
-            if self.show_markers {
+            if show_marker_labels {
                 for (idx, marker) in self.markers.iter().enumerate() {
                     // Filter
                     if let Some(ch) = &marker.channel
@@ -336,7 +343,7 @@ impl WaveformApp {
                         }
 
                         // --- Markers Rendering ---
-                        if self.show_markers {
+                        if show_marker_points {
                             let bounds = p_ui.plot_bounds();
                             let x_min = bounds.min()[0];
                             let x_max = bounds.max()[0];
@@ -384,51 +391,7 @@ impl WaveformApp {
                                 }
                             }
 
-                            // Sort
-                            on_screen_list.sort_by(|a, b| {
-                                a.screen_pos
-                                    .x
-                                    .partial_cmp(&b.screen_pos.x)
-                                    .unwrap_or(std::cmp::Ordering::Equal)
-                            });
-                            off_screen_list.sort_by(|a, b| {
-                                b.screen_pos
-                                    .y
-                                    .partial_cmp(&a.screen_pos.y)
-                                    .unwrap_or(std::cmp::Ordering::Equal)
-                            });
-
-                            // 2D Stack: Track placed label rects to avoid overlaps
-                            let mut placed_rects: Vec<egui::Rect> = Vec::new();
-                            let label_height = 24.0;
-
-                            // 1. Draw On-Screen Markers (Stack upwards)
-                            for item in on_screen_list {
-                                let half_width = item.width / 2.0;
-                                let mut tier_idx = 0;
-                                let final_label_screen_pos;
-
-                                loop {
-                                    let offset_y = 50.0 + (tier_idx as f32) * (label_height + 4.0);
-                                    let test_label_pos =
-                                        item.screen_pos - egui::Vec2::new(0.0, offset_y);
-                                    let rect = egui::Rect::from_min_max(
-                                        test_label_pos
-                                            - egui::Vec2::new(half_width + 4.0, label_height),
-                                        test_label_pos + egui::Vec2::new(half_width + 4.0, 0.0),
-                                    );
-
-                                    if !placed_rects.iter().any(|r| r.intersects(rect))
-                                        || tier_idx > 15
-                                    {
-                                        final_label_screen_pos = test_label_pos;
-                                        placed_rects.push(rect);
-                                        break;
-                                    }
-                                    tier_idx += 1;
-                                }
-
-                                let label_plot_pos = p_ui.plot_from_screen(final_label_screen_pos);
+                            for item in &on_screen_list {
                                 p_ui.points(
                                     Points::new(
                                         "pt",
@@ -438,160 +401,208 @@ impl WaveformApp {
                                     .radius(7.0)
                                     .shape(MarkerShape::Circle),
                                 );
-                                p_ui.line(
-                                    Line::new(
-                                        "leader",
-                                        PlotPoints::new(vec![
-                                            [item.m_data.marker.time, item.m_data.marker.value],
-                                            [label_plot_pos.x, label_plot_pos.y],
-                                        ]),
-                                    )
-                                    .color(item.m_data.color)
-                                    .style(egui_plot::LineStyle::Dashed { length: 5.0 })
-                                    .width(1.5),
-                                );
-                                p_ui.text(
-                                    Text::new(
-                                        format!("mark{}", item.idx),
-                                        label_plot_pos,
-                                        item.m_data.job,
-                                    )
-                                    .anchor(egui::Align2::CENTER_BOTTOM),
-                                );
-
-                                let label_rect = egui::Rect::from_min_max(
-                                    final_label_screen_pos
-                                        - egui::Vec2::new(half_width + 4.0, label_height),
-                                    final_label_screen_pos + egui::Vec2::new(half_width + 4.0, 0.0),
-                                );
-
-                                if let Some(ptr) = input_state.pointer.hover_pos()
-                                    && label_rect.expand(4.0).contains(ptr)
-                                {
-                                    if input_state
-                                        .pointer
-                                        .button_clicked(egui::PointerButton::Secondary)
-                                        && input_state.modifiers.command
-                                    {
-                                        self.editing_marker_idx = Some(item.idx);
-                                    } else if input_state
-                                        .pointer
-                                        .button_clicked(egui::PointerButton::Primary)
-                                    {
-                                        // Jump to marker (4 cycles wide)
-                                        let width = self.ms_per_cycle * 4.0;
-                                        let new_offset = item.m_data.marker.time - (width / 2.0);
-                                        self.scroll_offset = new_offset;
-                                        self.display_width_ms = width;
-                                        self.should_set_plot_x_bounds = true;
-
-                                        if let Some(ch) = &item.m_data.marker.channel {
-                                            self.measurement_source = Some(ch.clone());
-                                            self.selected_channels.insert(ch.clone());
-                                        }
-
-                                        // Set bounds immediately
-                                        let cur = p_ui.plot_bounds();
-                                        let b = match self.y_range_mode {
-                                            YRangeMode::Auto => PlotBounds::from_min_max(
-                                                [new_offset, cur.min()[1]],
-                                                [new_offset + width, cur.max()[1]],
-                                            ),
-                                            YRangeMode::Fixed(r) => PlotBounds::from_min_max(
-                                                [new_offset, -r],
-                                                [new_offset + width, r],
-                                            ),
-                                        };
-                                        p_ui.set_plot_bounds(b);
-                                    }
-                                }
                             }
 
-                            // 2. Draw Pinned (Off-Screen) Markers (Stack at edges)
-                            for item in off_screen_list {
-                                let anchor = if item.is_off_left {
-                                    egui::Align2::LEFT_BOTTOM
-                                } else {
-                                    egui::Align2::RIGHT_BOTTOM
-                                };
+                            if show_marker_labels {
+                                on_screen_list.sort_by(|a, b| {
+                                    a.screen_pos
+                                        .x
+                                        .partial_cmp(&b.screen_pos.x)
+                                        .unwrap_or(std::cmp::Ordering::Equal)
+                                });
+                                off_screen_list.sort_by(|a, b| {
+                                    b.screen_pos
+                                        .y
+                                        .partial_cmp(&a.screen_pos.y)
+                                        .unwrap_or(std::cmp::Ordering::Equal)
+                                });
 
-                                let mut nudge_y = 0.0;
-                                let final_label_screen_pos;
-                                let final_rect: egui::Rect;
+                                let mut placed_rects: Vec<egui::Rect> = Vec::new();
+                                let label_height = 24.0;
 
-                                loop {
-                                    let test_label_pos =
-                                        item.screen_pos + egui::Vec2::new(0.0, nudge_y);
+                                for item in on_screen_list {
+                                    let half_width = item.width / 2.0;
+                                    let mut tier_idx = 0;
+                                    let final_label_screen_pos;
 
-                                    let rect_min = if item.is_off_left {
-                                        test_label_pos - egui::Vec2::new(0.0, label_height)
-                                    } else {
-                                        test_label_pos - egui::Vec2::new(item.width, label_height)
-                                    };
-                                    let rect = egui::Rect::from_min_size(
-                                        rect_min,
-                                        egui::Vec2::new(item.width + 4.0, label_height),
+                                    loop {
+                                        let offset_y =
+                                            50.0 + (tier_idx as f32) * (label_height + 4.0);
+                                        let test_label_pos =
+                                            item.screen_pos - egui::Vec2::new(0.0, offset_y);
+                                        let rect = egui::Rect::from_min_max(
+                                            test_label_pos
+                                                - egui::Vec2::new(half_width + 4.0, label_height),
+                                            test_label_pos + egui::Vec2::new(half_width + 4.0, 0.0),
+                                        );
+
+                                        if !placed_rects.iter().any(|r| r.intersects(rect))
+                                            || tier_idx > 15
+                                        {
+                                            final_label_screen_pos = test_label_pos;
+                                            placed_rects.push(rect);
+                                            break;
+                                        }
+                                        tier_idx += 1;
+                                    }
+
+                                    let label_plot_pos =
+                                        p_ui.plot_from_screen(final_label_screen_pos);
+                                    p_ui.line(
+                                        Line::new(
+                                            "leader",
+                                            PlotPoints::new(vec![
+                                                [item.m_data.marker.time, item.m_data.marker.value],
+                                                [label_plot_pos.x, label_plot_pos.y],
+                                            ]),
+                                        )
+                                        .color(item.m_data.color)
+                                        .style(egui_plot::LineStyle::Dashed { length: 5.0 })
+                                        .width(1.5),
+                                    );
+                                    p_ui.text(
+                                        Text::new(
+                                            format!("mark{}", item.idx),
+                                            label_plot_pos,
+                                            item.m_data.job,
+                                        )
+                                        .anchor(egui::Align2::CENTER_BOTTOM),
                                     );
 
-                                    if !placed_rects.iter().any(|r| r.intersects(rect))
-                                        || nudge_y.abs() > 400.0
+                                    let label_rect = egui::Rect::from_min_max(
+                                        final_label_screen_pos
+                                            - egui::Vec2::new(half_width + 4.0, label_height),
+                                        final_label_screen_pos
+                                            + egui::Vec2::new(half_width + 4.0, 0.0),
+                                    );
+
+                                    if let Some(ptr) = input_state.pointer.hover_pos()
+                                        && label_rect.expand(4.0).contains(ptr)
                                     {
-                                        final_label_screen_pos = test_label_pos;
-                                        final_rect = rect;
-                                        placed_rects.push(rect);
-                                        break;
+                                        if input_state
+                                            .pointer
+                                            .button_clicked(egui::PointerButton::Secondary)
+                                            && input_state.modifiers.command
+                                        {
+                                            self.editing_marker_idx = Some(item.idx);
+                                        } else if input_state
+                                            .pointer
+                                            .button_clicked(egui::PointerButton::Primary)
+                                        {
+                                            let width = self.ms_per_cycle * 4.0;
+                                            let new_offset =
+                                                item.m_data.marker.time - (width / 2.0);
+                                            self.scroll_offset = new_offset;
+                                            self.display_width_ms = width;
+                                            self.should_set_plot_x_bounds = true;
+
+                                            if let Some(ch) = &item.m_data.marker.channel {
+                                                self.measurement_source = Some(ch.clone());
+                                                self.selected_channels.insert(ch.clone());
+                                            }
+
+                                            let cur = p_ui.plot_bounds();
+                                            let b = match self.y_range_mode {
+                                                YRangeMode::Auto => PlotBounds::from_min_max(
+                                                    [new_offset, cur.min()[1]],
+                                                    [new_offset + width, cur.max()[1]],
+                                                ),
+                                                YRangeMode::Fixed(r) => PlotBounds::from_min_max(
+                                                    [new_offset, -r],
+                                                    [new_offset + width, r],
+                                                ),
+                                            };
+                                            p_ui.set_plot_bounds(b);
+                                        }
                                     }
-                                    nudge_y -= label_height + 4.0;
                                 }
 
-                                let label_plot_pos = p_ui.plot_from_screen(final_label_screen_pos);
-                                p_ui.text(
-                                    Text::new(
-                                        format!("mark{}", item.idx),
-                                        label_plot_pos,
-                                        item.m_data.job,
-                                    )
-                                    .anchor(anchor),
-                                );
+                                for item in off_screen_list {
+                                    let anchor = if item.is_off_left {
+                                        egui::Align2::LEFT_BOTTOM
+                                    } else {
+                                        egui::Align2::RIGHT_BOTTOM
+                                    };
 
-                                if let Some(ptr) = input_state.pointer.hover_pos()
-                                    && final_rect.expand(4.0).contains(ptr)
-                                {
-                                    if input_state
-                                        .pointer
-                                        .button_clicked(egui::PointerButton::Secondary)
-                                        && input_state.modifiers.command
-                                    {
-                                        self.editing_marker_idx = Some(item.idx);
-                                    } else if input_state
-                                        .pointer
-                                        .button_clicked(egui::PointerButton::Primary)
-                                    {
-                                        // Jump to marker (4 cycles wide)
-                                        let width = self.ms_per_cycle * 4.0;
-                                        let new_offset = item.m_data.marker.time - (width / 2.0);
-                                        self.scroll_offset = new_offset;
-                                        self.display_width_ms = width;
-                                        self.should_set_plot_x_bounds = true;
+                                    let mut nudge_y = 0.0;
+                                    let final_label_screen_pos;
+                                    let final_rect: egui::Rect;
 
-                                        if let Some(ch) = &item.m_data.marker.channel {
-                                            self.measurement_source = Some(ch.clone());
-                                            self.selected_channels.insert(ch.clone());
-                                        }
+                                    loop {
+                                        let test_label_pos =
+                                            item.screen_pos + egui::Vec2::new(0.0, nudge_y);
 
-                                        // Set bounds immediately
-                                        let cur = p_ui.plot_bounds();
-                                        let b = match self.y_range_mode {
-                                            YRangeMode::Auto => PlotBounds::from_min_max(
-                                                [new_offset, cur.min()[1]],
-                                                [new_offset + width, cur.max()[1]],
-                                            ),
-                                            YRangeMode::Fixed(r) => PlotBounds::from_min_max(
-                                                [new_offset, -r],
-                                                [new_offset + width, r],
-                                            ),
+                                        let rect_min = if item.is_off_left {
+                                            test_label_pos - egui::Vec2::new(0.0, label_height)
+                                        } else {
+                                            test_label_pos
+                                                - egui::Vec2::new(item.width, label_height)
                                         };
-                                        p_ui.set_plot_bounds(b);
+                                        let rect = egui::Rect::from_min_size(
+                                            rect_min,
+                                            egui::Vec2::new(item.width + 4.0, label_height),
+                                        );
+
+                                        if !placed_rects.iter().any(|r| r.intersects(rect))
+                                            || nudge_y.abs() > 400.0
+                                        {
+                                            final_label_screen_pos = test_label_pos;
+                                            final_rect = rect;
+                                            placed_rects.push(rect);
+                                            break;
+                                        }
+                                        nudge_y -= label_height + 4.0;
+                                    }
+
+                                    let label_plot_pos =
+                                        p_ui.plot_from_screen(final_label_screen_pos);
+                                    p_ui.text(
+                                        Text::new(
+                                            format!("mark{}", item.idx),
+                                            label_plot_pos,
+                                            item.m_data.job,
+                                        )
+                                        .anchor(anchor),
+                                    );
+
+                                    if let Some(ptr) = input_state.pointer.hover_pos()
+                                        && final_rect.expand(4.0).contains(ptr)
+                                    {
+                                        if input_state
+                                            .pointer
+                                            .button_clicked(egui::PointerButton::Secondary)
+                                            && input_state.modifiers.command
+                                        {
+                                            self.editing_marker_idx = Some(item.idx);
+                                        } else if input_state
+                                            .pointer
+                                            .button_clicked(egui::PointerButton::Primary)
+                                        {
+                                            let width = self.ms_per_cycle * 4.0;
+                                            let new_offset =
+                                                item.m_data.marker.time - (width / 2.0);
+                                            self.scroll_offset = new_offset;
+                                            self.display_width_ms = width;
+                                            self.should_set_plot_x_bounds = true;
+
+                                            if let Some(ch) = &item.m_data.marker.channel {
+                                                self.measurement_source = Some(ch.clone());
+                                                self.selected_channels.insert(ch.clone());
+                                            }
+
+                                            let cur = p_ui.plot_bounds();
+                                            let b = match self.y_range_mode {
+                                                YRangeMode::Auto => PlotBounds::from_min_max(
+                                                    [new_offset, cur.min()[1]],
+                                                    [new_offset + width, cur.max()[1]],
+                                                ),
+                                                YRangeMode::Fixed(r) => PlotBounds::from_min_max(
+                                                    [new_offset, -r],
+                                                    [new_offset + width, r],
+                                                ),
+                                            };
+                                            p_ui.set_plot_bounds(b);
+                                        }
                                     }
                                 }
                             }

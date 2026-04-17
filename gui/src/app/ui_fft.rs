@@ -133,7 +133,25 @@ impl WaveformApp {
                     }
                 });
 
-                ui.checkbox(&mut self.fft_window_hann, "使用 Hann 窗口");
+                ui.horizontal(|ui| {
+                    ui.label("窗口函数:");
+                    egui::ComboBox::from_id_salt("fft_window_type")
+                        .selected_text(self.fft_window_type.label())
+                        .show_ui(ui, |ui| {
+                            for window_type in [
+                                crate::types::FftWindowType::Rectangular,
+                                crate::types::FftWindowType::Hann,
+                                crate::types::FftWindowType::Hamming,
+                                crate::types::FftWindowType::Blackman,
+                            ] {
+                                ui.selectable_value(
+                                    &mut self.fft_window_type,
+                                    window_type,
+                                    window_type.label(),
+                                );
+                            }
+                        });
+                });
 
                 ui.horizontal(|ui| {
                     if ui.button("确定").clicked() {
@@ -158,7 +176,7 @@ impl WaveformApp {
                         .fft_end_ms
                         .unwrap_or(self.scroll_offset + self.display_width_ms);
                     let channels = self.fft_selected_channels.clone();
-                    if let Err(e) = self.compute_fft(&channels, start, end, self.fft_window_hann) {
+                    if let Err(e) = self.compute_fft(&channels, start, end, self.fft_window_type) {
                         self.show_toast(
                             format!("FFT 失败: {}", e),
                             crate::toast::ToastNotificationType::Error,
@@ -215,6 +233,44 @@ impl WaveformApp {
                             ui.checkbox(&mut self.fft_show_peaks, "显示峰值");
                         });
 
+                        ui.separator();
+                        ui.horizontal(|ui| {
+                            ui.label("频率范围 (Hz):");
+                            ui.add(
+                                egui::DragValue::new(&mut self.fft_freq_min_hz)
+                                    .speed(1.0)
+                                    .range(0.0..=f64::INFINITY),
+                            );
+                            ui.label("~");
+                            ui.add(
+                                egui::DragValue::new(&mut self.fft_freq_max_hz)
+                                    .speed(10.0)
+                                    .range(0.0..=f64::INFINITY),
+                            );
+                            if ui.button("重置到 0~2500").clicked() {
+                                self.fft_freq_min_hz = 0.0;
+                                self.fft_freq_max_hz = 2500.0;
+                            }
+                        });
+                        if self.fft_freq_max_hz < self.fft_freq_min_hz {
+                            std::mem::swap(&mut self.fft_freq_min_hz, &mut self.fft_freq_max_hz);
+                        }
+
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(format!("窗口: {}", local_res.window_type.label()));
+                            ui.separator();
+                            ui.label(format!("采样率: {:.3} Hz", local_res.sample_rate_hz));
+                            ui.separator();
+                            ui.label(format!("NFFT: {}", local_res.nfft));
+                            ui.separator();
+                            ui.label(format!("分辨率: {:.6} Hz", local_res.resolution_hz));
+                            ui.separator();
+                            ui.label(format!(
+                                "区间: {:.3} ms - {:.3} ms",
+                                local_res.start_ms, local_res.end_ms
+                            ));
+                        });
+
                         let unit_label = match self.fft_display_mode {
                             crate::types::FftDisplayMode::Linear => "幅度单位：电压 (V)",
                             crate::types::FftDisplayMode::Db => "幅度单位：dB",
@@ -226,12 +282,17 @@ impl WaveformApp {
                             .show_axes([true, true])
                             .legend(egui_plot::Legend::default());
                         plot.show(ui, |plot_ui| {
+                            let freq_min = self.fft_freq_min_hz.max(0.0);
+                            let nyquist = local_res.freqs.last().copied().unwrap_or(freq_min);
+                            let freq_max = self.fft_freq_max_hz.max(freq_min).min(nyquist);
+
                             for t in &local_res.traces {
                                 let pts: Vec<[f64; 2]> = local_res
                                     .freqs
                                     .iter()
                                     .cloned()
                                     .zip(t.mags.iter().cloned())
+                                    .filter(|(f, _)| *f >= freq_min && *f <= freq_max)
                                     .map(|(f, m)| {
                                         let y = match self.fft_display_mode {
                                             crate::types::FftDisplayMode::Linear => m,
@@ -255,6 +316,9 @@ impl WaveformApp {
                                 );
 
                                 if self.fft_show_peaks {
+                                    if t.peak_freq < freq_min || t.peak_freq > freq_max {
+                                        continue;
+                                    }
                                     let peak_y = match self.fft_display_mode {
                                         crate::types::FftDisplayMode::Linear => t.peak_mag,
                                         crate::types::FftDisplayMode::Db => {
@@ -277,6 +341,76 @@ impl WaveformApp {
                                 }
                             }
                         });
+
+                        ui.separator();
+                        egui::Grid::new("fft_peak_summary")
+                            .num_columns(3)
+                            .striped(true)
+                            .show(ui, |ui| {
+                                ui.strong("通道");
+                                ui.strong("主峰");
+                                ui.strong("Top Peaks");
+                                ui.end_row();
+
+                                for trace in &local_res.traces {
+                                    ui.label(egui::RichText::new(&trace.name).small().color(
+                                        egui::Color32::from_rgba_premultiplied(
+                                            trace.color[0],
+                                            trace.color[1],
+                                            trace.color[2],
+                                            trace.color[3],
+                                        ),
+                                    ));
+
+                                    let peak_value = match self.fft_display_mode {
+                                        crate::types::FftDisplayMode::Linear => trace.peak_mag,
+                                        crate::types::FftDisplayMode::Db => {
+                                            20.0 * trace.peak_mag.log10().max(f64::NEG_INFINITY)
+                                        }
+                                    };
+                                    if trace.peak_freq >= self.fft_freq_min_hz
+                                        && trace.peak_freq <= self.fft_freq_max_hz
+                                    {
+                                        ui.label(
+                                            egui::RichText::new(format!(
+                                                "{:.4} Hz / {:.4}",
+                                                trace.peak_freq, peak_value
+                                            ))
+                                            .small(),
+                                        );
+                                    } else {
+                                        ui.label(egui::RichText::new("显示范围外").small());
+                                    }
+
+                                    let top_peaks = trace
+                                        .top_peaks
+                                        .iter()
+                                        .filter(|peak| {
+                                            peak.freq >= self.fft_freq_min_hz
+                                                && peak.freq <= self.fft_freq_max_hz
+                                        })
+                                        .map(|peak| {
+                                            let value = match self.fft_display_mode {
+                                                crate::types::FftDisplayMode::Linear => peak.mag,
+                                                crate::types::FftDisplayMode::Db => {
+                                                    20.0 * peak.mag.log10().max(f64::NEG_INFINITY)
+                                                }
+                                            };
+                                            format!("{:.3} Hz ({:.3})", peak.freq, value)
+                                        })
+                                        .collect::<Vec<_>>()
+                                        .join(" | ");
+                                    ui.label(
+                                        egui::RichText::new(if top_peaks.is_empty() {
+                                            "无".to_string()
+                                        } else {
+                                            top_peaks
+                                        })
+                                        .small(),
+                                    );
+                                    ui.end_row();
+                                }
+                            });
                     });
                 });
 

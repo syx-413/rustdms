@@ -80,6 +80,31 @@ pub enum FftDisplayMode {
     Db,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FftWindowType {
+    Rectangular,
+    Hann,
+    Hamming,
+    Blackman,
+}
+
+impl FftWindowType {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Rectangular => "矩形窗",
+            Self::Hann => "Hann 窗",
+            Self::Hamming => "Hamming 窗",
+            Self::Blackman => "Blackman 窗",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct FftPeak {
+    pub freq: f64,
+    pub mag: f64,
+}
+
 #[derive(Debug, Clone)]
 pub struct FftTrace {
     pub name: String,
@@ -89,12 +114,19 @@ pub struct FftTrace {
     // peak info (computed at FFT time)
     pub peak_freq: f64,
     pub peak_mag: f64,
+    pub top_peaks: Vec<FftPeak>,
 }
 
 #[derive(Debug, Clone)]
 pub struct FftResults {
     pub freqs: Vec<f64>,
     pub traces: Vec<FftTrace>,
+    pub sample_rate_hz: f64,
+    pub nfft: usize,
+    pub resolution_hz: f64,
+    pub start_ms: f64,
+    pub end_ms: f64,
+    pub window_type: FftWindowType,
 }
 
 // 加载状态
